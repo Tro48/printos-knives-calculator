@@ -1,6 +1,6 @@
 .options {
   margin: 0; color: var(--text); background: var(--bg);
-  font: inherit; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+  font: inherit; overflow-wrap: break-word; font-variant-numeric: tabular-nums;
 }
 .options :is(h1, h2, p, ul, dl, dd) { margin: 0; }
 .options h1 { font-size: clamp(2rem, 4vw, 2.85rem); line-height: 1.12; letter-spacing: -.04em; }
@@ -29,7 +29,7 @@
 .options button, .options input, .options select { font: inherit; color: inherit; }
 .options .button {
   min-height: 38px; max-width: 100%; font-weight: 600; cursor: pointer;
-  white-space: normal; overflow-wrap: anywhere;
+  white-space: normal; overflow-wrap: normal;
 }
 .options .button--primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
 .options .button--primary:hover:enabled { background: var(--accent-hover); }
