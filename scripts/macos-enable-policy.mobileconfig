@@ -3,8 +3,9 @@
 <!--
   PrintOS Помощник — политика тихой установки и обновления .crx (macOS).
 
-  Установите профиль через System Settings → Privacy & Security →
-  Profiles (или `profiles install -path macos-enable-policy.mobileconfig`).
+  1. Откройте этот файл двойным кликом в Finder (или `open scripts/macos-enable-policy.mobileconfig`).
+  2. Откройте Системные настройки → Основные → Управление устройством
+     (раздел появляется после открытия файла профиля) и нажмите «Установить».
 
   ID расширения: dpkbjcpkckgjlkgpannfbnnekfgfhjhk
   Источник обновлений: https://github.com/Tro48/printos-knives-calculator/releases/latest/download/updates.xml

@@ -42,25 +42,48 @@
 
 1. Скачайте архив `plugin-dist.zip` из последнего релиза:  
    https://github.com/Tro48/printos-knives-calculator/releases/latest
-2. Распакуйте архив в постоянную папку (например, `C:\Users\<Имя>\AppData\Local\PrintOSHelper\extension` или `~/Library/Application Support/PrintOSHelper/extension`).
+2. Распакуйте архив в постоянную папку пользователя:
+   - **Windows**: `%LOCALAPPDATA%\PrintOSHelper\extension`
+   - **macOS**: `~/Library/Application Support/PrintOSHelper/extension`
 3. Откройте страницу расширений браузера:
    - **Chrome**: `chrome://extensions`
    - **Яндекс.Браузер**: `browser://extensions`
 4. Включите **«Режим разработчика»**, нажмите **«Загрузить распакованное расширение»** и выберите папку с файлом `manifest.json`.
 5. Откройте **Настройки** расширения и добавьте адрес(а) вашего сервера HP PrintOS (например, `192.168.1.50` или `192.168.1.50:8080`).
 
-**Обновление распакованного расширения:**
-- **Windows**: запустите `scripts/update-unpacked.bat` (или `scripts/update-unpacked.ps1`).
-- **macOS / Linux**: выполните `./scripts/update-unpacked.sh`.
-- После обновления нажмите в баннере плагина **«Перезагрузить плагин»** (или обновите его на странице расширений).
+**Как сделать почти тихое обновление без прав администратора:**
+- **Вручную в 1 клик**: запустите [scripts/update-unpacked.bat](scripts/update-unpacked.bat) (Windows) или `./scripts/update-unpacked.sh` (macOS / Linux) — скрипт сам скачает свежий `plugin-dist.zip`, проверит `manifest.json` и заменит файлы в папке.
+- **Автоматически по расписанию**: добавьте запуск этого скрипта от имени текущего пользователя в **Планировщик заданий Windows** (*Task Scheduler*) или `launchd` (`~/Library/LaunchAgents`) раз в 2–4 часа.
+- После обновления папки новая версия применится при следующем перезапуске браузера либо мгновенно по кнопке **«Перезагрузить плагин»** в баннере (когда в фоне сработает проверка и на иконке появится бейдж `NEW`).
 
-### Вариант Б — `.crx` с тихим автообновлением через политику браузера
+### Вариант Б — `.crx` с нативным тихим автообновлением через политику браузера
 
-1. Примените политику, разрешающую установку с `https://github.com/*` для ID `dpkbjcpkckgjlkgpannfbnnekfgfhjhk`:
-   - **Windows** (от администратора): примените [scripts/windows-enable-policy.reg](scripts/windows-enable-policy.reg) и перезапустите браузер.
-   - **macOS**: установите профиль [scripts/macos-enable-policy.mobileconfig](scripts/macos-enable-policy.mobileconfig) через *Системные настройки → Конфиденциальность и безопасность → Профили* и перезапустите браузер.
-2. Скачайте `plugin.crx` из последнего релиза и перетащите файл на страницу `chrome://extensions` (или `browser://extensions`).
-3. Настройте список доменов/IP PrintOS в настройках плагина. Новые версии будут подтягиваться браузером автоматически через `updates.xml`.
+В релизном `manifest.json` (собирается в CI) уже прописаны `key` и `update_url` (`https://github.com/Tro48/printos-knives-calculator/releases/latest/download/updates.xml`), а `plugin.crx` подписывается постоянным ключом под ID `dpkbjcpkckgjlkgpannfbnnekfgfhjhk`. Чтобы Chrome и Яндекс.Браузер разрешили `.crx` не из Chrome Web Store и сами обновляли его в фоне, примените политику:
+
+#### На Windows (с правами администратора)
+1. Закройте все окна Google Chrome и Яндекс.Браузера.
+2. Запустите [scripts/windows-enable-policy.reg](scripts/windows-enable-policy.reg) двойным кликом и подтвердите импорт в реестр (`HKLM\Software\Policies\Google\Chrome` и `HKLM\Software\Policies\Yandex\YandexBrowser`).
+3. Запустите браузер, откройте `chrome://policy` (или `browser://policy`), нажмите **«Обновить правила»** (*Reload Policies*) и убедитесь, что видны `ExtensionInstallSources` и `ExtensionInstallAllowlist`.
+
+#### На macOS (Sequoia / Tahoe и новее)
+> В современных версиях macOS (15+) вкладка называется **«Управление устройством»** (в разделе «Основные»), и она **скрыта, пока вы не откроете ни одного `.mobileconfig` файла**.
+
+1. **Сначала откройте сам файл** [scripts/macos-enable-policy.mobileconfig](scripts/macos-enable-policy.mobileconfig) двойным кликом в Finder (или командой `open scripts/macos-enable-policy.mobileconfig`) — macOS покажет уведомление о загруженном профиле.
+2. Откройте **Системные настройки → Основные → Управление устройством** (*System Settings → General → Device Management*, прокрутите вниз).
+3. Дважды нажмите на профиль **«PrintOS Помощник: политика обновления расширения»**, выберите **«Установить…»** и подтвердите паролем администратора Mac.
+4. Перезапустите Chrome / Яндекс.Браузер и проверьте `chrome://policy` (или `browser://policy`).
+
+> На macOS команда `defaults write` не заменяет `.mobileconfig` для `.crx` вне Chrome Web Store (такие ключи помечаются как *Recommended*, а для офстор-расширений нужна обязательная *Mandatory*-политика из профиля).
+
+#### Первичная установка `.crx` и проверка обновлений
+1. Скачайте `plugin.crx` из последнего релиза и перетащите его на страницу `chrome://extensions` (или `browser://extensions`).
+2. Проверьте, что у установленного расширения отображается ID `dpkbjcpkckgjlkgpannfbnnekfgfhjhk`, и задайте разрешённые домены/IP PrintOS в его настройках.
+3. Дальше браузер будет сам скачивать и устанавливать новые версии с GitHub при каждом повышении `version` в `package.json` и релизе в `main`. Ускорить проверку вручную можно кнопкой **«Обновить»** на `chrome://extensions` (при включённом «Режиме разработчика») или кнопкой **«Проверить обновления»** в настройках плагина.
+
+**Важные нюансы корпоративных политик:**
+- GitHub Releases отдаёт `plugin.crx` через редирект на `https://release-assets.githubusercontent.com/...`. Если браузер блокирует скачивание после редиректа, добавьте `https://release-assets.githubusercontent.com/*` и `https://objects.githubusercontent.com/*` в `ExtensionInstallSources`.
+- В доменных сетях (Windows AD / macOS MDM) для автоматической установки без перетаскивания `.crx` можно добавить политику `ExtensionInstallForcelist` со значением `dpkbjcpkckgjlkgpannfbnnekfgfhjhk;https://github.com/Tro48/printos-knives-calculator/releases/latest/download/updates.xml`.
+- На домашних/недоменных ПК Windows актуальный Chrome может игнорировать часть политик `ExtensionInstallForcelist` — в этом случае используйте **Вариант А**.
 
 ---
 
