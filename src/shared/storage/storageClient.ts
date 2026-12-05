@@ -1,7 +1,7 @@
 import defaultKnives from '../../features/knives/defaultKnives.json';
 import type { KnifeRecord } from '../types/knife';
 import type { PluginSettings } from '../types/settings';
-import { DEFAULT_SETTINGS } from '../types/settings';
+import { DEFAULT_SETTINGS, resolveFinishingOptions } from '../types/settings';
 import type { UpdateState } from '../types/updater';
 import { DEFAULT_UPDATE_STATE } from '../types/updater';
 
@@ -10,13 +10,20 @@ export interface WidgetPosition {
   y: number;
 }
 
+export interface WidgetSize {
+  width: number;
+  height: number;
+}
+
 export interface StorageSchema {
   settings: PluginSettings;
   knives: KnifeRecord[];
   recentKnifeIds: string[];
   updateState: UpdateState;
   widgetPosition: WidgetPosition;
+  widgetSize: WidgetSize;
   widgetCollapsed: boolean;
+  widgetPinned: boolean;
 }
 
 export type StorageKey = keyof StorageSchema;
@@ -30,7 +37,9 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
   'recentKnifeIds',
   'updateState',
   'widgetPosition',
+  'widgetSize',
   'widgetCollapsed',
+  'widgetPinned',
 ];
 
 export const DEFAULT_STORAGE_VALUES: StorageSchema = {
@@ -39,7 +48,9 @@ export const DEFAULT_STORAGE_VALUES: StorageSchema = {
   recentKnifeIds: [],
   updateState: DEFAULT_UPDATE_STATE,
   widgetPosition: { x: 20, y: 20 },
+  widgetSize: { width: 320, height: 320 },
   widgetCollapsed: false,
+  widgetPinned: false,
 };
 
 type MemoryListener = (newValue: unknown, oldValue: unknown) => void;
@@ -52,6 +63,21 @@ function cloneValue<T>(value: T): T {
     return structuredClone(value);
   }
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function normalizeStoredValue<K extends StorageKey>(
+  key: K,
+  value: StorageSchema[K],
+): StorageSchema[K] {
+  if (key === 'settings') {
+    const settings = value as PluginSettings;
+    return {
+      ...settings,
+      showFloatingWidget: settings.showFloatingWidget ?? true,
+      finishingOptions: resolveFinishingOptions(settings),
+    } as StorageSchema[K];
+  }
+  return value;
 }
 
 function getStorageArea(): chrome.storage.StorageArea | null {
@@ -97,7 +123,7 @@ async function loadValue<K extends StorageKey>(
   const stored = result[key];
 
   if (stored !== undefined) {
-    const value = stored as StorageSchema[K];
+    const value = normalizeStoredValue(key, stored as StorageSchema[K]);
     memoryStore.set(key, cloneValue(value));
     return value;
   }
@@ -135,17 +161,22 @@ export async function setStorage<K extends StorageKey>(
   key: K,
   value: StorageSchema[K],
 ): Promise<void> {
-  const oldValue = readMemory(key);
-  const next = cloneValue(value);
+  return setStorageValues({ [key]: value });
+}
+
+export async function setStorageValues(values: Partial<StorageSchema>): Promise<void> {
+  const cloned = cloneValue(values);
+  const next: Partial<StorageSchema> = cloned.settings === undefined
+    ? cloned
+    : { ...cloned, settings: normalizeStoredValue('settings', cloned.settings) };
+  const keys = Object.keys(next) as StorageKey[];
+  const changes = keys.map((key) => ({ key, previous: readMemory(key) }));
   const area = getStorageArea();
+  if (area) await area.set(next);
 
-  if (area) {
-    await area.set<Record<string, unknown>>({ [key]: next });
-  }
-
-  memoryStore.set(key, next);
+  for (const key of keys) memoryStore.set(key, next[key]);
   if (!area || !hasChromeChangeEvents()) {
-    notifyMemoryListeners(key, oldValue, next);
+    for (const { key, previous } of changes) notifyMemoryListeners(key, previous, next[key]);
   }
 }
 
@@ -168,7 +199,7 @@ export function subscribeToStorage<K extends StorageKey>(
       const next =
         change.newValue === undefined
           ? cloneValue(DEFAULT_STORAGE_VALUES[key])
-          : (change.newValue as StorageSchema[K]);
+          : normalizeStoredValue(key, change.newValue as StorageSchema[K]);
       listener(next);
     };
 
@@ -180,7 +211,7 @@ export function subscribeToStorage<K extends StorageKey>(
     const next =
       newValue === undefined
         ? cloneValue(DEFAULT_STORAGE_VALUES[key])
-        : (newValue as StorageSchema[K]);
+        : normalizeStoredValue(key, newValue as StorageSchema[K]);
     listener(next);
   };
 

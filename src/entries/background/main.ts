@@ -4,7 +4,7 @@ import type { UpdateState } from '../../shared/types/updater';
 
 export const UPDATE_ALARM_NAME = 'printos-check-updates';
 export const UPDATE_ALARM_PERIOD_MINUTES = 240;
-const UPDATE_BADGE_COLOR = '#16a34a';
+const UPDATE_BADGE_COLOR = '#2563eb';
 
 type BackgroundAction = ExtensionAction | 'checkUpdates';
 

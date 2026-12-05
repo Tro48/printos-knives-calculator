@@ -89,7 +89,9 @@ async function startContent() {
   let disconnect: (() => void) | null = null;
   let settingsChanged = false;
   function configure(settings: PluginSettings) {
-    if (isHostAllowed(location.host, location.hostname, settings.allowedHosts)) {
+    const shouldShow = settings.showFloatingWidget !== false &&
+      isHostAllowed(location.host, location.hostname, settings.allowedHosts);
+    if (shouldShow) {
       disconnect ??= connectToPrintOs();
     } else {
       disconnect?.();

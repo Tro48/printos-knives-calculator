@@ -12,22 +12,23 @@ import { Icon } from '../shared/ui/Icon';
 import { ModeTabs, MODE_LABELS } from '../shared/ui/ModeTabs';
 
 interface PanelProps extends Partial<CalculatorViewProps> {
+  preferredMode?: PluginMode;
   headerTools?: ComponentChildren;
   collapsed?: boolean;
 }
 
 const modes: PluginMode[] = ['knives', 'calculator'];
 
-function Panel({ snapshot = null, onReadFromJob, onApplyCopies, headerTools, collapsed }: PanelProps) {
+function Panel({ snapshot = null, onReadFromJob, onApplyCopies, preferredMode, headerTools, collapsed }: PanelProps) {
   const [settings] = useSyncedStorage<PluginSettings | null>('settings', null);
   const [updateState] = useSyncedStorage('updateState');
   const [choice, setChoice] = useState<PluginMode | null>(null);
   const [settingsError, setSettingsError] = useState(false);
   const id = useId();
   const enabled = modes.filter((mode) => settings?.enabledModes[mode]);
-  const preferred = choice ?? settings?.defaultMode;
-  const active = preferred && enabled.includes(preferred) ? preferred : enabled[0];
-  const hasTabs = enabled.length > 1 && active !== undefined;
+  const active = [choice, preferredMode, settings?.defaultMode, ...enabled]
+    .find((mode): mode is PluginMode => Boolean(mode && enabled.includes(mode)));
+  const hasTabs = !collapsed && enabled.length > 1 && active !== undefined;
   async function openSettings() {
     setSettingsError(false);
     try {
@@ -39,7 +40,10 @@ function Panel({ snapshot = null, onReadFromJob, onApplyCopies, headerTools, col
   return (
     <section class="panel" lang="ru" aria-label="PrintOS Помощник">
       <header class="panel-header">
-        <h1><span class="brand-mark" aria-hidden="true" />PrintOS Помощник</h1>
+        <h1 aria-label="PrintOS Помощник"><span class="brand-mark" aria-hidden="true" />
+          {!collapsed && <span class="brand-name">PrintOS Помощник</span>}
+        </h1>
+        {hasTabs && <ModeTabs modes={enabled} active={active} onChange={setChoice} idPrefix={id} />}
         {!collapsed && <Button variant="ghost" class="icon-button" aria-label="Настройки" title="Настройки"
           onClick={openSettings}><Icon name="settings" /></Button>}
         {headerTools}
@@ -47,7 +51,6 @@ function Panel({ snapshot = null, onReadFromJob, onApplyCopies, headerTools, col
       <div hidden={collapsed} class="panel-content">
         {settingsError && <p class="error" role="alert">Не удалось открыть настройки. Повторите попытку.</p>}
         <UpdateBanner updateState={updateState} />
-        {hasTabs && <ModeTabs modes={enabled} active={active} onChange={setChoice} idPrefix={id} />}
         {enabled.map((mode) => (
           <section key={mode} id={`${id}-panel-${mode}`} role={hasTabs ? 'tabpanel' : undefined}
             tabIndex={hasTabs ? 0 : undefined}

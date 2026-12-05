@@ -22,8 +22,9 @@ export function NumberField({ label, value, onChange, decimal, required, hint, e
       <input id={id} type="text" inputMode={decimal ? 'decimal' : 'numeric'} required={required}
         value={value} placeholder={placeholder} autoComplete="off" spellcheck={false}
         onInput={(event) => onChange(event.currentTarget.value)} onBlur={() => setVisited(true)}
-        aria-invalid={problem ? 'true' : undefined} aria-describedby={message ? `${id}-note` : undefined} />
-      {message && <small class={problem ? 'error' : 'muted'} id={`${id}-note`} aria-live="polite">{message}</small>}
+        aria-invalid={problem ? 'true' : undefined} title={problem}
+        aria-describedby={message ? `${id}-note` : undefined} />
+      {message && <small class={problem ? 'sr-only' : 'muted'} id={`${id}-note`} aria-live="polite">{message}</small>}
     </div>
   );
 }

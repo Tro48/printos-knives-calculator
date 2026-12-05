@@ -1,5 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
+import { useSyncedStorage } from '../../shared/storage/useSyncedStorage';
 import type { PrintOsJobSnapshot } from '../../shared/types/calculator';
+import { resolveFinishingOptions } from '../../shared/types/settings';
 import { Checkbox } from '../../shared/ui/Checkbox';
 import { NumberField } from '../../shared/ui/NumberField';
 import { ApplyCopiesButton, type ApplyCopies } from './ApplyCopiesButton';
@@ -28,9 +30,9 @@ function CalculatorForm({ snapshot, onReadFromJob, onApplyCopies }: CalculatorVi
   const [labelsPerRow, setLabelsPerRow] = useState('');
   const [orderQuantity, setOrderQuantity] = useState('');
   const [extraMeters, setExtraMeters] = useState('');
-  const [isMatteLam, setMatteLam] = useState(false);
-  const [is3D, set3D] = useState(false);
-  const [isSCO, setSCO] = useState(false);
+  const [settings] = useSyncedStorage('settings');
+  const finishingOptions = resolveFinishingOptions(settings);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const extra = extraMeters === '' ? 0 :
     /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(extraMeters) ? Number(extraMeters.replace(',', '.')) : NaN;
   const result = calculateCopies({
@@ -39,43 +41,44 @@ function CalculatorForm({ snapshot, onReadFromJob, onApplyCopies }: CalculatorVi
     streams: positiveCount(streams),
     labelsPerRow: positiveCount(labelsPerRow),
     orderQuantity: positiveCount(orderQuantity),
-    extraMeters: extra, isMatteLam, is3D, isSCO,
+    extraMeters: extra,
+    selectedFinishing: finishingOptions.filter((option) => selectedIds.includes(option.id)),
   });
   const copiesResult = result && Number.isSafeInteger(result.copiesResult) ? result.copiesResult : null;
 
   return (
-    <div class="stack">
-      <h2>Калькулятор тиража</h2>
-      <JobSummaryBar snapshot={snapshot} onReadFromJob={onReadFromJob} />
-      <div class="field-pair">
-        <NumberField label="Количество ручьев" value={streams} onChange={setStreams} error={countError(streams)} required />
-        <NumberField label="Этикеток в ряду" value={labelsPerRow} onChange={setLabelsPerRow} error={countError(labelsPerRow)} required />
+    <div class="calc-layout">
+      <div class="calc-entry">
+        <JobSummaryBar snapshot={snapshot} onReadFromJob={onReadFromJob} />
+        <div class="calc-inputs">
+          <NumberField label="Ручьи" value={streams} onChange={setStreams} error={countError(streams)} required />
+          <NumberField label="В ряду" value={labelsPerRow} onChange={setLabelsPerRow} error={countError(labelsPerRow)} required />
+          <NumberField label="Тираж (шт.)" value={orderQuantity} onChange={setOrderQuantity}
+            error={countError(orderQuantity)} required />
+          <NumberField label="Доп. (м)" decimal value={extraMeters} placeholder="0" onChange={setExtraMeters}
+            error={Number.isFinite(extra) ? undefined : 'Введите число от 0.'} />
+        </div>
       </div>
-      <NumberField label="Тираж по заявке (шт.)" value={orderQuantity} onChange={setOrderQuantity}
-        error={countError(orderQuantity)} required />
-      <fieldset class="finishing">
-        <legend>Отделка</legend>
-        <Checkbox label="Матовая ламинация" note="мин. 30 м" checked={isMatteLam} onChange={setMatteLam} />
-        <Checkbox label="3D отделка" note="+70 м" checked={is3D} onChange={set3D} />
-        <Checkbox label="СЦО" note="+100 м" checked={isSCO} onChange={setSCO} />
-      </fieldset>
-      <NumberField label="Доп. надбавка (м)" decimal value={extraMeters} placeholder="0" onChange={setExtraMeters}
-        error={Number.isFinite(extra) ? undefined : 'Введите число от 0.'} />
-      <section class="result stack-small" aria-label="Результат расчёта" aria-live="polite" aria-atomic="true">
-        <h3>Копий на печать</h3>
-        {result && copiesResult !== null ? <>
-          <strong class="result-value">{copiesResult.toLocaleString('ru-RU')}</strong>
-          <dl>
-            <div class="detail-row"><dt>Этикеток в копии</dt><dd>{result.labelsPerCopy.toLocaleString('ru-RU')}</dd></div>
-            <div class="detail-row"><dt>Чистый метраж</dt><dd>{meters.format(result.baseMeters)} м</dd></div>
-            <div class="detail-row"><dt>Надбавка</dt><dd>{meters.format(result.totalMeters - result.baseMeters)} м</dd></div>
-            <div class="detail-row"><dt>Итого метров</dt><dd>{meters.format(result.totalMeters)} м</dd></div>
-          </dl>
-        </> : <p>{result ? 'Расчёт выходит за допустимый диапазон.' :
-          !snapshot?.impositionLoaded ? 'Для расчёта нужны данные оттиска из задания.' :
-          'Укажите ручьи, этикетки в ряду и тираж по заявке.'}</p>}
-      </section>
-      <ApplyCopiesButton copies={copiesResult} onApplyCopies={onApplyCopies} />
+      <div class="calc-output">
+        {finishingOptions.length > 0 && <div class="finishing" role="group" aria-label="Отделка">
+          {finishingOptions.map((option) => (
+            <Checkbox key={option.id} label={option.name} checked={selectedIds.includes(option.id)}
+              onChange={(checked) => setSelectedIds((ids) =>
+                checked ? [...ids, option.id] : ids.filter((id) => id !== option.id))} />
+          ))}
+        </div>}
+        <section class="result-bar" aria-label="Результат расчёта">
+          <div class="result-summary" aria-live="polite" aria-atomic="true">
+            {result && copiesResult !== null ? <>
+              <span class="sr-only">Копий на печать</span>
+              <span><strong class="result-value">{copiesResult.toLocaleString('ru-RU')}</strong> <span aria-hidden="true">коп.</span></span>
+              <small class="muted">{result.labelsPerCopy.toLocaleString('ru-RU')} шт/копия · {meters.format(result.totalMeters)} м</small>
+            </> : <p class="muted">{result ? 'Расчёт выходит за допустимый диапазон.' :
+              !snapshot?.impositionLoaded ? 'Нет данных оттиска.' : 'Введите параметры.'}</p>}
+          </div>
+          <ApplyCopiesButton copies={copiesResult} onApplyCopies={onApplyCopies} />
+        </section>
+      </div>
     </div>
   );
 }

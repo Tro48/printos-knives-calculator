@@ -5,7 +5,9 @@ import { useSyncedStorage } from '../../shared/storage/useSyncedStorage';
 import type { PluginMode } from '../../shared/types/settings';
 import { Button } from '../../shared/ui/Button';
 import { Checkbox } from '../../shared/ui/Checkbox';
+import { FinishingSettings } from './FinishingSettings';
 import { ReleaseSettings } from './ReleaseSettings';
+import { SettingsTransfer } from './SettingsTransfer';
 
 const modes: ReadonlyArray<[PluginMode, string]> = [
   ['knives', 'Информация о ноже'], ['calculator', 'Умный калькулятор'],
@@ -74,6 +76,9 @@ export function GeneralSettings() {
         <div class="mode-choices">{modes.map(([mode, label]) =>
           <Checkbox key={mode} label={label} checked={settings.enabledModes[mode]}
             onChange={(checked) => toggle(mode, checked)} />)}</div>
+        <Checkbox label="Показывать виджет на странице PrintOS"
+          checked={settings.showFloatingWidget !== false}
+          onChange={(showFloatingWidget) => void setSettings((prev) => ({ ...prev, showFloatingWidget }))} />
         <div class="field">
           <label for="default-mode">Режим по умолчанию при открытии</label>
           <select id="default-mode" disabled={!enabled.length}
@@ -111,8 +116,11 @@ export function GeneralSettings() {
         </ul> : <p class="empty-hosts">Список адресов пуст.</p>}
         <p class="action-status" role="status">{hostStatus}</p>
       </section>
+      <FinishingSettings settings={settings}
+        onChange={(finishingOptions) => setSettings((prev) => ({ ...prev, finishingOptions }))} />
       <ReleaseSettings repo={settings.githubRepo} updateState={updateState}
         onSave={(githubRepo) => setSettings((prev) => ({ ...prev, githubRepo }))} />
+      <SettingsTransfer />
     </div>
   );
 }
