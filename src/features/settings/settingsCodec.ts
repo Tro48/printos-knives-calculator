@@ -88,6 +88,9 @@ function parseSettings(value: unknown): PluginSettings {
     defaultMode: parseMode(value.defaultMode),
     allowedHosts: parseAllowedHosts(value.allowedHosts),
     githubRepo,
+    showFloatingWidget: value.showFloatingWidget === undefined
+      ? true
+      : parseBoolean(value.showFloatingWidget, 'Показ виджета на странице PrintOS'),
     finishingOptions: parseFinishingOptions(value.finishingOptions),
   };
 }

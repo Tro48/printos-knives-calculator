@@ -212,6 +212,16 @@ it('validates the repository and retries a failed release lookup through the dir
   expect((await getStorage('updateState')).latestVersion).toBe('v1.0.0');
 });
 
+it('persists whether the floating widget is shown on PrintOS pages', async () => {
+  render(<GeneralSettings />);
+  const toggle = await screen.findByRole('checkbox', { name: 'Показывать виджет на странице PrintOS' });
+  expect((toggle as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(toggle);
+  expect((await getStorage('settings')).showFloatingWidget).toBe(false);
+  fireEvent.click(toggle);
+  expect((await getStorage('settings')).showFloatingWidget).toBe(true);
+});
+
 it('persists a custom finishing option and removes one of the defaults', async () => {
   render(<GeneralSettings />);
   const name = await screen.findByLabelText('Название');

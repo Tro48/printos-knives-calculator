@@ -73,6 +73,7 @@ function normalizeStoredValue<K extends StorageKey>(
     const settings = value as PluginSettings;
     return {
       ...settings,
+      showFloatingWidget: settings.showFloatingWidget ?? true,
       finishingOptions: resolveFinishingOptions(settings),
     } as StorageSchema[K];
   }

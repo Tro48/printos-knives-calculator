@@ -105,6 +105,26 @@ it('reads lazy imposition fields, restores the tab and writes only to the displa
   expect(ui.getByLabelText<HTMLInputElement>('Тираж (шт.)').value).toBe('');
 });
 
+it('honors showFloatingWidget on allowed hosts and mounts or removes the widget reactively', async () => {
+  await import('../src/entries/content/main');
+  const view = document.createElement('div');
+  view.id = 'job_properties_view';
+  view.style.display = 'block';
+  document.body.append(view);
+  const host = () => document.getElementById('printos-helper-root');
+  const setWidget = (showFloatingWidget: boolean) => setStorage('settings', {
+    ...getDefaultValue('settings'), allowedHosts: [location.host], showFloatingWidget,
+  });
+  await setWidget(false);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(host()).toBeNull();
+  await setWidget(true);
+  await waitFor(() => expect(host()?.shadowRoot).toBeTruthy());
+  await setWidget(false);
+  await waitFor(() => expect(host()).toBeNull());
+  view.remove();
+});
+
 it('ships the graphite and slate-blue themes in the content stylesheet', () => {
   const [light, dark] = theme.split(/@media\s*\(prefers-color-scheme:\s*dark\)/);
   for (const [palette, tokens] of [

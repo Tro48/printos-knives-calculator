@@ -23,6 +23,7 @@ export interface PluginSettings {
   defaultMode: PluginMode;
   allowedHosts: string[];
   githubRepo: string;
+  showFloatingWidget: boolean;
   finishingOptions: FinishingOption[];
 }
 
@@ -34,6 +35,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   defaultMode: 'knives',
   allowedHosts: [],
   githubRepo: 'Tro48/printos-knives-calculator',
+  showFloatingWidget: true,
   finishingOptions: DEFAULT_FINISHING_OPTIONS,
 };
 

@@ -24,6 +24,7 @@ const data: SettingsBundlePayload = {
     defaultMode: 'knives',
     allowedHosts: ['  HTTPS://PRINTOS.Local/Jobs  ', '192.168.1.50:8080'],
     githubRepo: 'example/plugin',
+    showFloatingWidget: false,
     finishingOptions: [{ id: 'foil', name: 'Фольга', meters: 42, mode: 'add' }],
   },
   widgetPosition: { x: 45, y: 90 },
@@ -72,7 +73,16 @@ it('round-trips the full bundle, normalizes hosts and keeps optional knives', ()
     ...data,
     settings: { ...data.settings, allowedHosts: normalizedHosts },
   });
+  expect(restored.settings.showFloatingWidget).toBe(false);
   expect(restored.knives).toEqual([knife]);
+});
+
+it('defaults showFloatingWidget to true for legacy bundles without the field', () => {
+  const envelope = asObject(exportSettingsBundle(data));
+  const legacySettings = { ...(envelope.settings as Record<string, unknown>) };
+  delete legacySettings.showFloatingWidget;
+  const restored = parseSettingsBundle(JSON.stringify({ ...envelope, settings: legacySettings }));
+  expect(restored.settings.showFloatingWidget).toBe(true);
 });
 
 it('omits knives when they are not requested and clamps widget size', () => {
@@ -146,5 +156,6 @@ it('exports and imports settings through the options UI, persisting widget bound
   expect(await getStorage('widgetCollapsed')).toBe(true);
   expect(await getStorage('widgetPinned')).toBe(true);
   expect((await getStorage('settings')).allowedHosts).toEqual(normalizedHosts);
+  expect((await getStorage('settings')).showFloatingWidget).toBe(false);
   expect(await getStorage('knives')).toEqual([knife]);
 });

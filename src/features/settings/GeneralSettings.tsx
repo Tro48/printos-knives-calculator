@@ -76,6 +76,9 @@ export function GeneralSettings() {
         <div class="mode-choices">{modes.map(([mode, label]) =>
           <Checkbox key={mode} label={label} checked={settings.enabledModes[mode]}
             onChange={(checked) => toggle(mode, checked)} />)}</div>
+        <Checkbox label="Показывать виджет на странице PrintOS"
+          checked={settings.showFloatingWidget !== false}
+          onChange={(showFloatingWidget) => void setSettings((prev) => ({ ...prev, showFloatingWidget }))} />
         <div class="field">
           <label for="default-mode">Режим по умолчанию при открытии</label>
           <select id="default-mode" disabled={!enabled.length}
