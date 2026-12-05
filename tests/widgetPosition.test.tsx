@@ -5,7 +5,7 @@ import { getDefaultValue, getStorage, setStorage } from '../src/shared/storage/s
 
 const pointerProperties = ['onpointerdown', 'onpointermove', 'onpointerup', 'onpointercancel'];
 const position = { x: 100, y: 80 };
-const size = { width: 320, height: 420 };
+const size = { width: 320, height: 320 };
 
 beforeEach(async () => {
   vi.stubGlobal('innerWidth', 1000);
@@ -46,10 +46,10 @@ function bounds(widget: HTMLElement) {
 }
 
 it.each([
-  ['n', [100, 100, 320, 400]], ['s', [100, 80, 320, 440]],
-  ['e', [100, 80, 350, 420]], ['w', [130, 80, 290, 420]],
-  ['ne', [100, 100, 350, 400]], ['nw', [130, 100, 290, 400]],
-  ['se', [100, 80, 350, 440]], ['sw', [130, 80, 290, 440]],
+  ['n', [100, 100, 320, 300]], ['s', [100, 80, 320, 340]],
+  ['e', [100, 80, 350, 320]], ['w', [130, 80, 290, 320]],
+  ['ne', [100, 100, 350, 300]], ['nw', [130, 100, 290, 300]],
+  ['se', [100, 80, 350, 340]], ['sw', [130, 80, 290, 340]],
 ] as const)('resizes from %s, anchors the other edges and saves on release', async (edge, [x, y, width, height]) => {
   const { widget } = await openWidget();
   const handle = widget.querySelector(`[data-resize="${edge}"]`)!;
@@ -70,9 +70,9 @@ it('clamps dragging and size to the viewport, including when the viewport shrink
   const { header, widget } = await openWidget();
   pointer(header, 'pointerdown', 110, 90);
   pointer(widget, 'pointermove', 1500, 900);
-  expect(bounds(widget)).toEqual([680, 380, 320, 420]);
+  expect(bounds(widget)).toEqual([680, 480, 320, 320]);
   pointer(widget, 'pointerup', 1500, 900);
-  await waitFor(async () => expect(await getStorage('widgetPosition')).toEqual({ x: 680, y: 380 }));
+  await waitFor(async () => expect(await getStorage('widgetPosition')).toEqual({ x: 680, y: 480 }));
   vi.stubGlobal('innerWidth', 300);
   vi.stubGlobal('innerHeight', 300);
   fireEvent(window, new Event('resize'));
@@ -84,14 +84,16 @@ it('clamps resizing at the minimum, viewport edges and width cap, and discards c
   const corner = widget.querySelector('[data-resize="nw"]')!;
   pointer(corner, 'pointerdown', 100, 80);
   pointer(widget, 'pointermove', 1000, 900);
-  expect(bounds(widget)).toEqual([170, 320, 250, 180]);
+  expect(bounds(widget)).toEqual([190, 250, 230, 150]);
   pointer(widget, 'pointermove', -1000, -900);
-  expect(bounds(widget)).toEqual([0, 0, 420, 500]);
+  expect(bounds(widget)).toEqual([0, 0, 420, 400]);
   pointer(widget, 'pointercancel', 0, 0);
-  expect(bounds(widget)).toEqual([100, 80, 320, 420]);
-  pointer(widget.querySelector('[data-resize="se"]')!, 'pointerdown', 420, 500);
+  expect(bounds(widget)).toEqual([100, 80, 320, 320]);
+  vi.stubGlobal('innerWidth', 1200);
+  fireEvent(window, new Event('resize'));
+  pointer(widget.querySelector('[data-resize="se"]')!, 'pointerdown', 420, 400);
   pointer(widget, 'pointerup', 1800, 1200);
-  await waitFor(() => expect(bounds(widget)).toEqual([100, 80, 780, 720]));
+  await waitFor(() => expect(bounds(widget)).toEqual([100, 80, 960, 720]));
 });
 
 it('locks header drags when pinned, allows explicit docking, then unlocks', async () => {
@@ -134,7 +136,7 @@ it('measures the collapsed pill for docking and growth, and restores the expande
   act(() => resize?.());
   expect(widget.style.left).toBe('820px');
   fireEvent.click(screen.getByRole('button', { name: 'Развернуть панель' }));
-  expect(bounds(widget)).toEqual([680, 380, 320, 420]);
+  expect(bounds(widget)).toEqual([680, 480, 320, 320]);
 });
 
 it('restores saved pin and bounds, and commits slider changes inside the viewport', async () => {
@@ -146,7 +148,7 @@ it('restores saved pin and bounds, and commits slider changes inside the viewpor
   fireEvent.click(screen.getByRole('button', { name: 'Переместить панель' }));
   const width = screen.getByRole<HTMLInputElement>('slider', { name: 'Ширина' });
   const height = screen.getByRole<HTMLInputElement>('slider', { name: 'Высота' });
-  expect([width.min, width.max, height.min, height.max]).toEqual(['250', '780', '180', '784']);
+  expect([width.min, width.max, height.min, height.max]).toEqual(['230', '960', '150', '784']);
   width.focus();
   fireEvent.input(width, { target: { value: '740' } });
   expect(bounds(widget)).toEqual([100, 80, 740, 315]);
@@ -165,7 +167,7 @@ it('cancels a header drag if pinning changes while the pointer is down', async (
   pointer(widget, 'pointermove', 220, 180);
   await act(() => setStorage('widgetPinned', true));
   pointer(widget, 'pointerup', 330, 270);
-  expect(bounds(widget)).toEqual([100, 80, 320, 420]);
+  expect(bounds(widget)).toEqual([100, 80, 320, 320]);
   expect(await getStorage('widgetPosition')).toEqual(position);
 });
 
@@ -177,10 +179,10 @@ it('recovers a rejected bounds write and saves both values together on retry', a
   pointer(corner, 'pointerdown', 100, 80);
   pointer(widget, 'pointerup', 110, 100);
   await screen.findByRole('alert');
-  expect(bounds(widget)).toEqual([100, 80, 320, 420]);
+  expect(bounds(widget)).toEqual([100, 80, 320, 320]);
   pointer(corner, 'pointerdown', 100, 80);
   pointer(widget, 'pointerup', 110, 100);
-  expect(set).toHaveBeenLastCalledWith({ widgetPosition: { x: 110, y: 100 }, widgetSize: { width: 310, height: 400 } });
+  expect(set).toHaveBeenLastCalledWith({ widgetPosition: { x: 110, y: 100 }, widgetSize: { width: 310, height: 300 } });
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-  expect(bounds(widget)).toEqual([110, 100, 310, 400]);
+  expect(bounds(widget)).toEqual([110, 100, 310, 300]);
 });

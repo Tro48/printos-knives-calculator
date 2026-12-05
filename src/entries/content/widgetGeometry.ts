@@ -8,7 +8,7 @@ export interface WidgetBounds {
   size: WidgetSize;
 }
 
-const minSize = { width: 250, height: 180 };
+const minSize = { width: 230, height: 150 };
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(value, max));
@@ -18,7 +18,7 @@ export function sizeLimits(viewport: WidgetSize) {
   return {
     min: minSize,
     max: {
-      width: clamp(viewport.width - 16, minSize.width, 780),
+      width: clamp(viewport.width - 16, minSize.width, 960),
       height: Math.max(minSize.height, viewport.height - 16),
     },
   };

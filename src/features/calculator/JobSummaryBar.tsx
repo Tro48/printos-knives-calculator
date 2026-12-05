@@ -19,26 +19,19 @@ export function JobSummaryBar({ snapshot, onReadFromJob }: JobSummaryProps) {
       setState('failed');
     }
   }
-  if (!snapshot) return <p class="muted job-hint">Автоподключение на странице задания PrintOS.</p>;
+  if (!snapshot) return <p class="muted job-hint">На странице задания PrintOS подключается автоматически.</p>;
 
-  const values = [
-    ['Копии', snapshot.currentCopies],
-    ['Метраж, м', snapshot.currentMeters],
-    ['Рядов в копии', snapshot.rowsPerCopy],
-    ['Оттиск, мм', snapshot.repeatLengthMm],
-  ] as const;
+  const jobName = snapshot.jobName ?? 'Имя задания недоступно';
   return (
-    <section class="job-card stack-small" aria-label="Задание PrintOS">
-      <strong class="job-name">{snapshot.jobName ?? 'Имя задания недоступно'}</strong>
-      <dl class="metrics">{values.map(([label, value]) => (
-        <div key={label}><dt>{label}</dt><dd>{value?.toLocaleString('ru-RU', {
-          maximumFractionDigits: 8,
-        }) ?? 'Нет данных'}</dd></div>
-      ))}</dl>
+    <section class="job-card" aria-label="Задание PrintOS">
+      <strong class="job-name" title={jobName}>{jobName}</strong>
+      <span class="job-metrics">{snapshot.rowsPerCopy ?? '—'} ряд. · {snapshot.repeatLengthMm?.toLocaleString('ru-RU', {
+        maximumFractionDigits: 8,
+      }) ?? '—'} мм</span>
       {onReadFromJob && !snapshot.impositionLoaded &&
-        <Button busy={reading} onClick={read}>{reading ? 'Считываем…' : 'Считать из задания'}</Button>}
-      {reading && <p role="status">Загружаем данные оттиска…</p>}
-      {state === 'done' && snapshot.impositionLoaded && <p role="status">Данные оттиска загружены.</p>}
+        <Button busy={reading} onClick={read}>{reading ? 'Считываем…' : 'Считать'}</Button>}
+      {reading && <p role="status" class="sr-only">Загружаем данные оттиска…</p>}
+      {state === 'done' && snapshot.impositionLoaded && <p role="status" class="sr-only">Данные оттиска загружены.</p>}
       {(state === 'failed' || state === 'done') && !snapshot.impositionLoaded &&
         <p role="alert" class="error">Не удалось считать данные. Откройте вкладку «Шаг и оттиск» или повторите попытку.</p>}
     </section>

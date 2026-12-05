@@ -13,6 +13,8 @@ afterEach(async () => {
   await allowHost(false);
   await setStorage('widgetCollapsed', false);
   await setStorage('widgetPosition', getDefaultValue('widgetPosition'));
+  await setStorage('widgetPinned', false);
+  await setStorage('widgetSize', getDefaultValue('widgetSize'));
   vi.unstubAllGlobals();
   document.body.replaceChildren();
 });
@@ -78,14 +80,15 @@ it('reads lazy imposition fields, restores the tab and writes only to the displa
   });
   document.getElementById('General_acc')!.addEventListener('click', () => imposition.replaceChildren());
   await setStorage('settings', {
-    ...getDefaultValue('settings'), allowedHosts: [location.host], defaultMode: 'calculator',
+    ...getDefaultValue('settings'), allowedHosts: [location.host], defaultMode: 'knives',
   });
   const root = document.getElementById('printos-helper-root')!.shadowRoot!;
   const ui = within(root.querySelector<HTMLElement>('.widget')!);
-  fireEvent.click(await ui.findByRole('button', { name: 'Считать из задания' }));
+  await ui.findByRole('tab', { name: 'Калькулятор', selected: true });
+  fireEvent.click(await ui.findByRole('button', { name: 'Считать' }));
   await ui.findByText('Данные оттиска загружены.');
   expect(imposition.childElementCount).toBe(0);
-  for (const [label, value] of [['Количество ручьев', '15'], ['Этикеток в ряду', '5'], ['Тираж по заявке (шт.)', '30000']] as const) {
+  for (const [label, value] of [['Ручьи', '15'], ['В ряду', '5'], ['Тираж (шт.)', '30000']] as const) {
     fireEvent.input(ui.getByLabelText(label), { target: { value } });
   }
   fireEvent.click(ui.getByRole('button', { name: 'Применить тираж' }));
@@ -99,7 +102,7 @@ it('reads lazy imposition fields, restores the tab and writes only to the displa
   document.getElementById('QuantityBlock_body')!.append(quantity);
   await ui.findByText('Заказ_2.pdf');
   expect(quantity.value).toBe('25');
-  expect(ui.getByLabelText<HTMLInputElement>('Тираж по заявке (шт.)').value).toBe('');
+  expect(ui.getByLabelText<HTMLInputElement>('Тираж (шт.)').value).toBe('');
 });
 
 it('ships the graphite and slate-blue themes in the content stylesheet', () => {

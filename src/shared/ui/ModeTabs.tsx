@@ -1,5 +1,7 @@
 import type { JSX } from 'preact';
 import type { PluginMode } from '../types/settings';
+import { Button } from './Button';
+import { Icon } from './Icon';
 
 export const MODE_LABELS: Record<PluginMode, string> = { knives: 'Ножи', calculator: 'Калькулятор' };
 
@@ -27,10 +29,12 @@ export function ModeTabs({ modes, active, onChange, idPrefix }: ModeTabsProps) {
   return (
     <div class="mode-tabs" role="tablist" aria-label="Режим работы">
       {modes.map((mode, index) => (
-        <button key={mode} type="button" role="tab" id={`${idPrefix}-tab-${mode}`}
+        <Button key={mode} role="tab" id={`${idPrefix}-tab-${mode}`} variant="ghost"
+          class={`icon-button${mode === active ? ' button--active' : ''}`}
+          aria-label={MODE_LABELS[mode]} title={MODE_LABELS[mode]}
           aria-selected={mode === active} aria-controls={`${idPrefix}-panel-${mode}`}
           tabIndex={mode === active ? 0 : -1} onClick={() => onChange(mode)}
-          onKeyDown={(event) => navigate(event, index)}>{MODE_LABELS[mode]}</button>
+          onKeyDown={(event) => navigate(event, index)}><Icon name={mode} /></Button>
       ))}
     </div>
   );

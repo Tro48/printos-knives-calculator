@@ -78,9 +78,10 @@ body.popup #app {
 .panel small { font-size: 12px; }
 .panel-header {
   display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
-  padding: 6px 9px; border-bottom: 1px solid var(--rule);
+  padding: 6px 10px; border-bottom: 1px solid var(--rule);
 }
-.panel-header h1 { flex: 1 1 130px; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.panel-header h1 { flex: 1 1 0; min-width: 24px; display: flex; align-items: center; gap: 6px; }
+.brand-name, .job-name { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .brand-mark {
   display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px;
   border-radius: 7px; color: var(--accent-contrast); background: var(--accent);
@@ -91,11 +92,11 @@ body.popup #app {
   transform: translate(-1px, -1px);
 }
 .panel-content, .stack, .stack-small, .field,
-.calc-layout, .calc-inputs, .calc-side, .knives-layout, .knives-controls, .knives-output {
+.calc-layout, .calc-entry, .calc-inputs, .calc-output, .knives-layout, .knives-controls, .knives-output {
   display: grid; align-content: start; min-width: 0;
 }
-.calc-layout, .calc-inputs, .calc-side, .knives-layout, .knives-controls, .knives-output { gap: 8px; }
-.panel-content { padding: 9px 10px 10px; gap: 8px; }
+.calc-layout, .calc-entry, .calc-output, .knives-layout, .knives-controls, .knives-output { gap: 8px; }
+.panel-content { padding: 8px 10px 10px; gap: 8px; }
 .stack { gap: 10px; } .stack-small { gap: 5px; } .field { gap: 3px; }
 .muted, .panel dt, .search-status { color: var(--text-muted); }
 .error { color: var(--danger-ink); } .feedback { color: var(--success); }
@@ -114,7 +115,7 @@ body.popup #app {
   padding: 4px 9px; border: 1px solid var(--control-border); border-radius: 7px;
   background: var(--surface); transition: background-color .12s ease;
 }
-.button:hover:enabled, .mode-tabs button:hover, .match-list button:hover { background: var(--surface-muted); }
+.button:hover:enabled, .match-list button:hover { background: var(--surface-muted); }
 .panel .button--primary { border-color: var(--accent); background: var(--accent); color: var(--accent-contrast); }
 .panel .button--primary:hover:enabled { background: var(--accent-hover); }
 .panel .button--ghost { border-color: transparent; background: transparent; color: var(--text-muted); }
@@ -128,7 +129,7 @@ body.popup #app {
 .panel a { display: inline-flex; align-items: center; min-height: 28px; color: var(--accent); }
 :focus, :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .panel input:not([type="checkbox"], [type="range"]) {
-  width: 100%; min-width: 0; min-height: 32px; padding: 4px 8px;
+  width: 100%; min-width: 0; min-height: 30px; height: 30px; padding: 3px 8px; font-size: 13px;
   border: 1px solid var(--control-border); border-radius: 7px; background: var(--surface);
 }
 .panel input::placeholder { color: var(--text-muted); opacity: 1; }
@@ -137,21 +138,12 @@ body.popup #app {
 .search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
 .search-row .button:disabled { display: none; }
 .mode-tabs {
-  display: flex; gap: 3px; padding: 3px; border-radius: 9px; background: var(--surface-muted);
-}
-.mode-tabs button {
-  flex: 1; min-width: 0; border: 1px solid transparent; border-radius: 6px;
-  padding: 2px 7px; background: transparent; color: var(--text-muted);
-  white-space: nowrap;
-}
-.mode-tabs button[aria-selected="true"] {
-  background: var(--surface); color: var(--accent); border-color: var(--border);
-  box-shadow: inset 0 -2px var(--accent);
+  display: flex; gap: 3px; padding-inline-end: 5px; border-inline-end: 1px solid var(--rule);
 }
 .search-status { padding: 6px 8px; border-inline-start: 3px solid var(--border); background: var(--bg); }
 .chips, .actions, .move-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .chips .chip { max-width: 100%; min-height: 28px; padding: 3px 9px; border-radius: 15px; font-size: 12px; }
-.match-list, .knife-card, .job-card, .result {
+.match-list, .knife-card {
   border: 1px solid var(--rule); border-radius: 9px; background: var(--surface);
 }
 .match-list { list-style: none; padding: 4px; }
@@ -167,30 +159,36 @@ body.popup #app {
 .knife-name dt { font-size: 11px; font-weight: 700; letter-spacing: .07em; }
 .knife-name dd { font-weight: 700; font-size: 18px; }
 .detail-row { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 6px; padding: 4px 9px; }
-.detail-row dt, .metrics dt { font-size: 12px; }
+.detail-row dt { font-size: 12px; }
 .detail-row dd { text-align: end; font-weight: 600; }
-.field-pair, .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 8px; }
-.field-pair { align-items: end; }
-.job-card, .result, .update-banner, .recovery { padding: 7px 9px; }
-.job-card { background: var(--bg); }
-.job-name { font-size: 15px; }
-.job-hint { font-size: 12px; }
-.metrics > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 5px; }
-.metrics dd { font-weight: 600; }
-.finishing { min-width: 0; margin: 0; padding: 4px 10px; border: 1px solid var(--rule); border-radius: 8px; }
-.finishing legend { padding: 0 4px; }
-.checkbox { display: flex; align-items: center; gap: 8px; padding: 2px 0; min-height: 25px; cursor: pointer; }
-.checkbox input { width: 17px; height: 17px; flex: none; margin: 0; accent-color: var(--accent); }
-.checkbox small { margin-inline-start: auto; color: var(--text-muted); text-align: end; }
-.result { background: var(--bg); border-inline-start: 3px solid var(--accent); }
-.result-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 6px; }
-.result-value { color: var(--accent); font-size: 24px; font-weight: 700; line-height: 1.05; }
-.result .detail-row { padding: 4px 0; }
+.calc-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 5px 8px; }
+.calc-inputs .field { gap: 2px; }
+.calc-inputs label { font-size: 12px; line-height: 16px; }
+.job-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-flow: column;
+  align-items: center; gap: 3px 6px; min-width: 0; min-height: 24px; font-size: 13px;
+}
+.job-card .button { min-height: 24px; padding: 2px 6px; font-size: 12px; }
+.job-card .error { grid-column: 1 / -1; grid-row: 2; font-size: 12px; }
+.job-metrics, .job-hint { color: var(--text-muted); font-size: 12px; }
+.finishing { display: flex; flex-wrap: wrap; align-items: start; gap: 0 9px; }
+.checkbox { display: flex; align-items: center; gap: 5px; padding: 2px 0; min-height: 24px; cursor: pointer; }
+.finishing .checkbox { min-width: 0; max-width: 100%; font-size: 13px; }
+.checkbox input { width: 16px; height: 16px; flex: none; margin: 0; accent-color: var(--accent); }
+.result-bar {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 8px;
+  padding: 5px 7px; background: var(--bg); border-inline-start: 3px solid var(--accent); border-radius: 7px;
+}
+.result-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 13px; }
+.result-value { color: var(--accent); font-size: 22px; line-height: 1.1; }
+.result-bar .apply-check { width: 30px; height: 30px; }
+.result-bar .feedback, .result-bar .recovery { grid-column: 1 / -1; font-size: 12px; }
+.update-banner, .recovery { padding: 5px 7px; }
 .update-banner, .recovery { border: 1px solid var(--rule); border-radius: 8px; }
 .update-banner { display: grid; gap: 8px; border-inline-start: 3px solid var(--warning); }
 .actions .copy-value { flex: 1 1 64px; }
 .widget {
-  position: fixed; display: flex; border-radius: 10px;
+  position: fixed; display: flex; border-radius: 10px; overflow: hidden;
   background: var(--surface); box-shadow: var(--shadow); pointer-events: auto;
 }
 .widget::after {
@@ -203,7 +201,7 @@ body.popup #app {
 }
 .widget:not(.widget--pinned) .panel-header:active { cursor: grabbing; }
 .widget--pinned .panel-header { cursor: default; }
-.widget .panel-content { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.widget .panel-content { min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .widget--collapsed { width: max-content; max-width: 100vw; border-radius: 18px; }
 .widget--collapsed .panel { width: auto; height: auto; container-type: normal; }
 .widget--collapsed .panel-header { padding: 3px 6px; gap: 2px; border: 0; }
@@ -217,22 +215,29 @@ body.popup #app {
 .widget [data-resize] { position: absolute; touch-action: none; user-select: none; }
 [data-resize="n"], [data-resize="s"] { left: 9px; right: 9px; height: 7px; cursor: ns-resize; }
 [data-resize="e"], [data-resize="w"] { top: 9px; bottom: 9px; width: 7px; cursor: ew-resize; }
-[data-resize^="n"] { top: -1px; } [data-resize^="s"] { bottom: -1px; }
-[data-resize$="w"] { left: -1px; } [data-resize$="e"] { right: -1px; }
+[data-resize^="n"] { top: 0; } [data-resize^="s"] { bottom: 0; }
+[data-resize$="w"] { left: 0; } [data-resize$="e"] { right: 0; }
 [data-resize="nw"], [data-resize="se"] { width: 10px; height: 10px; cursor: nwse-resize; }
 [data-resize="ne"], [data-resize="sw"] { width: 10px; height: 10px; cursor: nesw-resize; }
 .boundary { padding: 12px; pointer-events: auto; }
 :host .boundary { position: fixed; top: 0; left: 0; width: min(340px, 100vw); }
-@container panel (max-width: 295px) {
-  .field-pair, .metrics { grid-template-columns: minmax(0, 1fr); }
+@container panel (max-width: 389px) {
+  .widget .brand-name { display: none; }
+}
+@container panel (max-width: 270px) {
   .panel-content { padding: 8px; }
   .panel-header { gap: 2px; padding-inline: 6px; }
-  .panel-header h1 { flex-basis: 100px; font-size: 14px; }
+  .brand-name { display: none; }
+  .calc-layout, .calc-entry, .calc-output { gap: 5px; }
   .detail-row { padding: 3px 6px; gap: 4px; }
 }
-@container panel (min-width: 480px) {
-  .calc-layout { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); align-items: start; gap: 14px; }
+@container panel (min-width: 460px) {
+  .calc-inputs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .knives-layout { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: start; gap: 14px; }
+}
+@container panel (min-width: 620px) {
+  .calc-layout { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 14px; }
+  .calc-output { padding-inline-start: 12px; border-inline-start: 1px solid var(--rule); gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }

@@ -58,7 +58,7 @@ export function FloatingWidget(props: CalculatorViewProps) {
   return (
     <div ref={widget} class={`widget${collapsed ? ' widget--collapsed' : ''}${pinned ? ' widget--pinned' : ''}`}
       style={collapsed ? placement : { ...placement, ...size }} {...handlers}>
-      <AppPanel {...props} headerTools={tools} collapsed={collapsed} />
+      <AppPanel {...props} preferredMode="calculator" headerTools={tools} collapsed={collapsed} />
       {!collapsed && resizeEdges.map((edge) => <div key={edge} data-resize={edge} aria-hidden="true" />)}
     </div>
   );

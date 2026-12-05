@@ -1,3 +1,5 @@
+import type { FinishingOption } from './settings';
+
 export interface PrintOsJobSnapshot {
   jobName: string | null;
   currentCopies: number | null;
@@ -13,10 +15,11 @@ export interface CalculatorInput {
   streams: number;
   labelsPerRow: number;
   orderQuantity: number;
-  isMatteLam: boolean;
-  is3D: boolean;
-  isSCO: boolean;
+  isMatteLam?: boolean;
+  is3D?: boolean;
+  isSCO?: boolean;
   extraMeters: number;
+  selectedFinishing?: readonly Pick<FinishingOption, 'meters' | 'mode'>[];
 }
 
 export interface CalculatorResult {
@@ -27,6 +30,7 @@ export interface CalculatorResult {
   laminationAllowanceMeters: number;
   finishing3DMeters: number;
   finishingSCOMeters: number;
+  finishingAddMeters: number;
   extraMeters: number;
   totalMeters: number;
   copiesResult: number;

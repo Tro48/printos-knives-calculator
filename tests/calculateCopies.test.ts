@@ -157,6 +157,41 @@ describe('calculateCopies: finishing options', () => {
   });
 });
 
+describe('calculateCopies: configurable finishing selection', () => {
+  it('combines custom minimum allowances with additive rules', () => {
+    const result = calculate(
+      withInput({
+        ...singleLabelInput(200),
+        selectedFinishing: [
+          { meters: 45, mode: 'min_allowance' },
+          { meters: 25, mode: 'min_allowance' },
+          { meters: 70, mode: 'add' },
+          { meters: 15, mode: 'add' },
+        ],
+      }),
+    );
+
+    expect(result.standardAllowanceMeters).toBeCloseTo(20, 10);
+    expect(result.laminationAllowanceMeters).toBe(45);
+    expect(result.finishingAddMeters).toBe(85);
+    expect(result.finishing3DMeters).toBe(0);
+    expect(result.finishingSCOMeters).toBe(0);
+    expect(result.totalMeters).toBeCloseTo(330, 10);
+    expect(result.copiesResult).toBe(330);
+  });
+
+  it('uses only the standard allowance when the selection is empty', () => {
+    const result = calculate(
+      withInput({ ...singleLabelInput(200), selectedFinishing: [] }),
+    );
+
+    expect(result.laminationAllowanceMeters).toBeCloseTo(20, 10);
+    expect(result.finishingAddMeters).toBe(0);
+    expect(result.totalMeters).toBeCloseTo(220, 10);
+    expect(result.copiesResult).toBe(220);
+  });
+});
+
 describe('calculateCopies: invalid inputs', () => {
   const invalidCases: Array<{ label: string; overrides: Partial<CalculatorInput> }> = [
     { label: 'rowsPerCopy = 0', overrides: { rowsPerCopy: 0 } },
@@ -199,6 +234,14 @@ describe('calculateCopies: invalid inputs', () => {
     {
       label: 'extraMeters = Infinity',
       overrides: { extraMeters: Number.POSITIVE_INFINITY },
+    },
+    {
+      label: 'selectedFinishing meters < 0',
+      overrides: { selectedFinishing: [{ meters: -1, mode: 'add' }] },
+    },
+    {
+      label: 'selectedFinishing meters = NaN',
+      overrides: { selectedFinishing: [{ meters: Number.NaN, mode: 'min_allowance' }] },
     },
   ];
 

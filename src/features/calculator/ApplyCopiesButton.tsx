@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../shared/ui/Button';
+import { Icon } from '../../shared/ui/Icon';
 
 export type ApplyCopies = (copies: number) => Promise<{ ok: boolean; reason?: string }>;
 
@@ -54,9 +55,10 @@ export function ApplyCopiesButton({ copies, onApplyCopies }: { copies: number | 
   }
 
   return (
-    <div class="stack-small">
-      <Button variant="primary" busy={busy} disabled={copies === null || !onApplyCopies} onClick={apply}>
-        {busy ? 'Применяем…' : 'Применить тираж'}
+    <>
+      <Button variant="primary" class="icon-button apply-check" aria-label="Применить тираж" title="Применить тираж"
+        busy={busy} disabled={copies === null || !onApplyCopies} onClick={apply}>
+        <Icon name="check" />
       </Button>
       {current?.failure && <div class="recovery stack-small">
         <p class="error" role="alert">{current.failure}</p>
@@ -66,6 +68,6 @@ export function ApplyCopiesButton({ copies, onApplyCopies }: { copies: number | 
         </div>
       </div>}
       <p role="status" class="feedback">{busy ? 'Передаём тираж в PrintOS…' : current?.message}</p>
-    </div>
+    </>
   );
 }

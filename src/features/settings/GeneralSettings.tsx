@@ -5,6 +5,7 @@ import { useSyncedStorage } from '../../shared/storage/useSyncedStorage';
 import type { PluginMode } from '../../shared/types/settings';
 import { Button } from '../../shared/ui/Button';
 import { Checkbox } from '../../shared/ui/Checkbox';
+import { FinishingSettings } from './FinishingSettings';
 import { ReleaseSettings } from './ReleaseSettings';
 
 const modes: ReadonlyArray<[PluginMode, string]> = [
@@ -111,6 +112,8 @@ export function GeneralSettings() {
         </ul> : <p class="empty-hosts">Список адресов пуст.</p>}
         <p class="action-status" role="status">{hostStatus}</p>
       </section>
+      <FinishingSettings settings={settings}
+        onChange={(finishingOptions) => setSettings((prev) => ({ ...prev, finishingOptions }))} />
       <ReleaseSettings repo={settings.githubRepo} updateState={updateState}
         onSave={(githubRepo) => setSettings((prev) => ({ ...prev, githubRepo }))} />
     </div>
