@@ -274,7 +274,7 @@ body.popup #app {
   .knives-layout { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: start; gap: 14px; }
 }
 @container panel (min-width: 620px) {
-  .calc-layout { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 14px; }
+  .calc-layout { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: stretch; gap: 14px; }
   .calc-output { padding-inline-start: 12px; border-inline-start: 1px solid var(--rule); gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
