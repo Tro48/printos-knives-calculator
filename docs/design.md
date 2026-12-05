@@ -299,7 +299,6 @@ browser-plugin/
 │   │   │   ├── searchKnives.ts       # Индексация и поиск ножей по цифрам
 │   │   │   ├── recentKnives.ts       # MRU-история до 5 последних ножей
 │   │   │   ├── csvCodec.ts           # Парсинг и сериализация CSV (UTF-8 BOM, ; / ,)
-│   │   │   ├── defaultKnives.json    # Предзагруженный справочник из эталонного .xlsx
 │   │   │   ├── KnifeSearchView.tsx
 │   │   │   └── KnifeDetailsCard.tsx
 │   │   ├── calculator/

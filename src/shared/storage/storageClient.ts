@@ -1,4 +1,3 @@
-import defaultKnives from '../../features/knives/defaultKnives.json';
 import type { KnifeRecord } from '../types/knife';
 import type { PluginSettings } from '../types/settings';
 import { DEFAULT_SETTINGS, resolveFinishingOptions } from '../types/settings';
@@ -29,8 +28,6 @@ export interface StorageSchema {
 export type StorageKey = keyof StorageSchema;
 export type StorageValue<K extends StorageKey> = StorageSchema[K];
 
-const DEFAULT_KNIVES: KnifeRecord[] = defaultKnives.map((knife) => ({ ...knife }));
-
 export const STORAGE_KEYS: readonly StorageKey[] = [
   'settings',
   'knives',
@@ -44,7 +41,7 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
 
 export const DEFAULT_STORAGE_VALUES: StorageSchema = {
   settings: DEFAULT_SETTINGS,
-  knives: DEFAULT_KNIVES,
+  knives: [],
   recentKnifeIds: [],
   updateState: DEFAULT_UPDATE_STATE,
   widgetPosition: { x: 20, y: 20 },
@@ -129,13 +126,6 @@ async function loadValue<K extends StorageKey>(
   }
 
   const fallback = cloneValue(DEFAULT_STORAGE_VALUES[key]);
-  if (key === 'knives') {
-    try {
-      await area.set({ knives: fallback as KnifeRecord[] });
-    } catch {
-      // Reading still succeeds from the in-memory fallback.
-    }
-  }
   memoryStore.set(key, fallback);
   return fallback;
 }

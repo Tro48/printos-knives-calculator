@@ -149,7 +149,7 @@ it('downloads all CSV columns with a BOM and imports that file only after confir
   expect(stored[0]).toEqual({ ...knife, id: expect.any(String) });
 });
 
-it('preserves records on an empty import, filters by name, digits and streams, and confirms reset', async () => {
+it('preserves records on an empty import, filters by name, digits and streams, and confirms clearing', async () => {
   await setStorage('knives', [knife]);
   render(<KnivesTableEditor />);
   const filter = await screen.findByRole('searchbox');
@@ -163,12 +163,13 @@ it('preserves records on an empty import, filters by name, digits and streams, a
   fireEvent.change(upload, { target: { files: [new File([''], 'empty.csv')] } });
   expect((await screen.findByRole('alert')).textContent).toMatch(/CSV/i);
   expect(await getStorage('knives')).toEqual([knife]);
-  fireEvent.click(button('Сбросить к базе'));
+  fireEvent.click(button('Очистить список'));
   fireEvent.click(button('Отмена'));
   expect(await getStorage('knives')).toEqual([knife]);
-  fireEvent.click(button('Сбросить к базе'));
-  fireEvent.click(button('Восстановить базу'));
-  expect(await getStorage('knives')).toEqual(getDefaultValue('knives'));
+  fireEvent.click(button('Очистить список'));
+  fireEvent.click(button('Очистить справочник'));
+  expect(await getStorage('knives')).toEqual([]);
+  expect((button('Очистить список') as HTMLButtonElement).disabled).toBe(true);
 });
 
 it('saves the repository before asking the background to check and displays the persisted release', async () => {

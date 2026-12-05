@@ -229,7 +229,7 @@ describe('UpdateBanner', () => {
   });
 });
 
-describe('storageClient: default knife seeding', () => {
+describe('storageClient: manual knife storage', () => {
   beforeEach(() => {
     vi.resetModules();
   });
@@ -239,22 +239,8 @@ describe('storageClient: default knife seeding', () => {
     vi.resetModules();
   });
 
-  it('seeds 33 default knives when chrome.storage.local is empty', async () => {
+  it('returns an empty knife list when chrome.storage.local is empty', async () => {
     const { store, chromeMock } = createChromeMock();
-    vi.stubGlobal('chrome', chromeMock);
-
-    const { getStorage } = await import(
-      '../src/shared/storage/storageClient'
-    );
-    const knives = await getStorage('knives');
-
-    expect(knives).toHaveLength(33);
-    expect(knives[0]?.name).toBe('HP-0055(2215)');
-    expect(store.knives).toEqual(knives);
-  });
-
-  it('preserves an explicitly stored empty knife list instead of seeding', async () => {
-    const { store, chromeMock } = createChromeMock({ knives: [] });
     vi.stubGlobal('chrome', chromeMock);
 
     const { getStorage } = await import(
@@ -263,17 +249,18 @@ describe('storageClient: default knife seeding', () => {
     const knives = await getStorage('knives');
 
     expect(knives).toEqual([]);
-    expect(store.knives).toEqual([]);
+    expect(store.knives).toBeUndefined();
   });
 
-  it('does not re-seed after the knife list is explicitly cleared', async () => {
-    const { store, chromeMock } = createChromeMock();
+  it('preserves user-added knives and supports clearing the list', async () => {
+    const customKnife = { id: 'user-1', name: 'Knife-1', streams: '4' };
+    const { store, chromeMock } = createChromeMock({ knives: [customKnife] });
     vi.stubGlobal('chrome', chromeMock);
 
     const { getStorage, setStorage } = await import(
       '../src/shared/storage/storageClient'
     );
-    expect(await getStorage('knives')).toHaveLength(33);
+    expect(await getStorage('knives')).toEqual([customKnife]);
 
     await setStorage('knives', []);
 

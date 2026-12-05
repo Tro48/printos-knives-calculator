@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PrintOS Помощник: Ножи и Калькулятор",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Справочник высечных ножей и умный калькулятор тиража для HP PrintOS Production Pro",
   "permissions": ["storage", "alarms"],
   "host_permissions": ["https://api.github.com/*", "https://github.com/*"],

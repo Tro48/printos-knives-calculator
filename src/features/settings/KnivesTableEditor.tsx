@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { getDefaultValue } from '../../shared/storage/storageClient';
 import { useSyncedStorage } from '../../shared/storage/useSyncedStorage';
 import type { KnifeRecord } from '../../shared/types/knife';
 import { Button } from '../../shared/ui/Button';
@@ -9,7 +8,7 @@ import { downloadKnives, readKnifeFile } from './knifeCsvFile';
 
 type Confirmation =
   | { action: 'import'; file: string; records: KnifeRecord[] }
-  | { action: 'reset' }
+  | { action: 'clear' }
   | { action: 'delete'; knife: KnifeRecord };
 
 function filterKnives(knives: KnifeRecord[], input: string) {
@@ -89,10 +88,10 @@ export function KnivesTableEditor() {
         await setKnives((prev) => prev.filter((knife) => knife.id !== action.knife.id));
         setMessage(`Нож «${action.knife.name}» удалён.`);
         addButton.current?.focus();
-      } else if (action.action === 'reset') {
-        await setKnives(getDefaultValue('knives'));
+      } else if (action.action === 'clear') {
+        await setKnives([]);
         setQuery('');
-        setMessage('Базовый справочник восстановлен.');
+        setMessage('Справочник ножей очищен.');
       } else {
         await setKnives(action.records);
         setQuery('');
@@ -137,16 +136,17 @@ export function KnivesTableEditor() {
             event.currentTarget.value = '';
             void read(file);
           }} />
-        <Button variant="ghost" onClick={(event) => ask({ action: 'reset' }, event.currentTarget)}>Сбросить к базе</Button>
+        <Button variant="ghost" disabled={!knives.length}
+          onClick={(event) => ask({ action: 'clear' }, event.currentTarget)}>Очистить список</Button>
       </div>
     </div>
     {pending && <div class="confirmation" ref={confirmation} tabIndex={-1} role="group" aria-labelledby="confirm-prompt">
       <p id="confirm-prompt">{pending.action === 'delete' ? `Удалить нож «${pending.knife.name}»?` :
-        pending.action === 'reset' ? 'Заменить весь справочник базовыми ножами? Ваши изменения будут удалены.' :
+        pending.action === 'clear' ? 'Удалить все ножи из справочника? Введённые записи будут удалены.' :
           `Заменить весь справочник записями из файла «${pending.file}»? Сейчас записей: ${knives.length}. В файле: ${pending.records.length}.`}</p>
       <div class="actions"><Button onClick={dismiss}>Отмена</Button>
         <Button variant="danger" onClick={confirm}>{pending.action === 'delete' ? 'Подтвердить удаление' :
-          pending.action === 'reset' ? 'Восстановить базу' : 'Заменить справочник'}</Button></div>
+          pending.action === 'clear' ? 'Очистить справочник' : 'Заменить справочник'}</Button></div>
     </div>}
     <p role="status" class="action-status">{message}</p>
     {error && <p role="alert" class="error">{error}</p>}
