@@ -81,7 +81,7 @@ body.popup #app {
   padding: 6px 10px; border-bottom: 1px solid var(--rule);
 }
 .panel-header h1 { flex: 1 1 0; min-width: 24px; display: flex; align-items: center; gap: 6px; }
-.brand-name, .job-name { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.brand-name { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .brand-mark {
   display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px;
   border-radius: 7px; color: var(--accent-contrast); background: var(--accent);
@@ -127,7 +127,29 @@ body.popup #app {
 .panel button:disabled { cursor: default; background: var(--surface-muted); border-color: var(--rule); color: var(--text-muted); }
 .icon-button { min-width: 28px; padding: 4px; }
 .panel a { display: inline-flex; align-items: center; min-height: 28px; color: var(--accent); }
-:focus, :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+:focus, :focus-visible { outline: none; }
+[role="tabpanel"]:focus,
+.panel:focus,
+.widget:focus,
+.confirmation:focus { outline: none; }
+.panel input:focus,
+.panel input:focus-visible,
+.panel select:focus,
+.panel select:focus-visible,
+.button:focus,
+.button:focus-visible {
+  outline: none;
+  border-color: var(--focus-ring);
+}
+.button--ghost:focus-visible,
+.panel a:focus-visible,
+.checkbox input:focus-visible,
+.match-list button:focus-visible {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.panel input[aria-invalid="true"]:focus,
+.options input[aria-invalid="true"]:focus { border-color: var(--danger); }
 .panel input:not([type="checkbox"], [type="range"]) {
   width: 100%; min-width: 0; min-height: 30px; height: 30px; padding: 3px 8px; font-size: 13px;
   border: 1px solid var(--control-border); border-radius: 7px; background: var(--surface);
@@ -170,6 +192,22 @@ body.popup #app {
 }
 .job-card .button { min-height: 24px; padding: 2px 6px; font-size: 12px; }
 .job-card .error { grid-column: 1 / -1; grid-row: 2; font-size: 12px; }
+.job-name-wrap {
+  display: block; min-width: 0; overflow: hidden; white-space: nowrap;
+}
+.job-name {
+  display: inline-block; max-width: 100%; overflow: hidden;
+  text-overflow: ellipsis; vertical-align: bottom;
+}
+.job-name-wrap[data-overflow="true"]:hover .job-name,
+.job-name-wrap[data-overflow="true"]:focus-within .job-name {
+  max-width: none; overflow: visible; text-overflow: clip;
+  animation: job-marquee var(--job-scroll-dur, 4s) linear infinite alternate;
+}
+@keyframes job-marquee {
+  0%, 15% { transform: translateX(0); }
+  85%, 100% { transform: translateX(var(--job-scroll, 0px)); }
+}
 .job-metrics, .job-hint { color: var(--text-muted); font-size: 12px; }
 .finishing { display: flex; flex-wrap: wrap; align-items: start; gap: 0 9px; }
 .checkbox { display: flex; align-items: center; gap: 5px; padding: 2px 0; min-height: 24px; cursor: pointer; }

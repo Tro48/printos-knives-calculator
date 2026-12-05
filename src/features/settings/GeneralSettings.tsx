@@ -7,6 +7,7 @@ import { Button } from '../../shared/ui/Button';
 import { Checkbox } from '../../shared/ui/Checkbox';
 import { FinishingSettings } from './FinishingSettings';
 import { ReleaseSettings } from './ReleaseSettings';
+import { SettingsTransfer } from './SettingsTransfer';
 
 const modes: ReadonlyArray<[PluginMode, string]> = [
   ['knives', 'Информация о ноже'], ['calculator', 'Умный калькулятор'],
@@ -116,6 +117,7 @@ export function GeneralSettings() {
         onChange={(finishingOptions) => setSettings((prev) => ({ ...prev, finishingOptions }))} />
       <ReleaseSettings repo={settings.githubRepo} updateState={updateState}
         onSave={(githubRepo) => setSettings((prev) => ({ ...prev, githubRepo }))} />
+      <SettingsTransfer />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { PrintOsJobSnapshot } from '../../shared/types/calculator';
 import { Button } from '../../shared/ui/Button';
 
@@ -9,7 +9,24 @@ interface JobSummaryProps {
 
 export function JobSummaryBar({ snapshot, onReadFromJob }: JobSummaryProps) {
   const [state, setState] = useState<'idle' | 'reading' | 'done' | 'failed'>('idle');
+  const [overflow, setOverflow] = useState(0);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  const textRef = useRef<HTMLElement>(null);
+  const jobName = snapshot?.jobName ?? 'Имя задания недоступно';
   const reading = state === 'reading';
+  useLayoutEffect(() => {
+    const wrapEl = wrapRef.current;
+    const textEl = textRef.current;
+    if (!wrapEl || !textEl) {
+      setOverflow(0);
+      return;
+    }
+    const measure = () => setOverflow(Math.max(0, textEl.scrollWidth - wrapEl.clientWidth));
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(wrapEl);
+    return () => observer?.disconnect();
+  }, [jobName]);
   async function read() {
     setState('reading');
     try {
@@ -21,10 +38,16 @@ export function JobSummaryBar({ snapshot, onReadFromJob }: JobSummaryProps) {
   }
   if (!snapshot) return <p class="muted job-hint">На странице задания PrintOS подключается автоматически.</p>;
 
-  const jobName = snapshot.jobName ?? 'Имя задания недоступно';
   return (
     <section class="job-card" aria-label="Задание PrintOS">
-      <strong class="job-name" title={jobName}>{jobName}</strong>
+      <span class="job-name-wrap" ref={wrapRef} title={jobName}
+        data-overflow={overflow > 2 ? 'true' : undefined}
+        style={overflow > 2 ? {
+          '--job-scroll': `-${overflow}px`,
+          '--job-scroll-dur': `${Math.max(2.5, overflow / 30).toFixed(1)}s`,
+        } : undefined}>
+        <strong class="job-name" ref={textRef}>{jobName}</strong>
+      </span>
       <span class="job-metrics">{snapshot.rowsPerCopy ?? '—'} ряд. · {snapshot.repeatLengthMm?.toLocaleString('ru-RU', {
         maximumFractionDigits: 8,
       }) ?? '—'} мм</span>

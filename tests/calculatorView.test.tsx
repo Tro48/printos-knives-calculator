@@ -64,7 +64,26 @@ it('offers a read retry and associates invalid operator input with a correction'
   enter('В ряду', '2.5');
   const field = screen.getByLabelText('В ряду');
   expect(field.getAttribute('aria-invalid')).toBe('true');
-  expect(document.getElementById(field.getAttribute('aria-describedby')!)?.textContent).toMatch(/целое/i);
+  expect(field.getAttribute('title')).toMatch(/целое/i);
+  const note = document.getElementById(field.getAttribute('aria-describedby')!);
+  expect(note?.textContent).toMatch(/целое/i);
+  expect(note?.classList.contains('sr-only')).toBe(true);
+});
+
+it('marks an overflowing job title for hover scrolling', () => {
+  vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
+    return this.classList.contains('job-name') ? 520 : 0;
+  });
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+    return this.classList.contains('job-name-wrap') ? 160 : 0;
+  });
+  const name = 'Очень длинное название задания';
+  render(<CalculatorView snapshot={{ ...job, jobName: name }} />);
+  const wrap = document.querySelector<HTMLElement>('.job-name-wrap')!;
+  expect(wrap.dataset.overflow).toBe('true');
+  expect(wrap.title).toBe(name);
+  expect(wrap.style.getPropertyValue('--job-scroll')).toBe('-360px');
+  expect(wrap.style.getPropertyValue('--job-scroll-dur')).toBe('12.0s');
 });
 
 it('keeps a pending write exclusive when the operator edits the quantity', async () => {

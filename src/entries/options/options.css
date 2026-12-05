@@ -42,7 +42,21 @@
   border: 1px solid var(--control-border); background: var(--surface);
 }
 .options input::placeholder { color: var(--text-muted); opacity: 1; }
+.options input:focus,
+.options input:focus-visible,
+.options select:focus,
+.options select:focus-visible,
+.options .button:focus,
+.options .button:focus-visible {
+  outline: none;
+  border-color: var(--focus-ring);
+}
+.options .button--ghost:focus-visible {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 1px;
+}
 .options input[aria-invalid="true"] { border-color: var(--danger); }
+.options input[aria-invalid="true"]:focus { border-color: var(--danger); }
 .options .input-action { display: flex; flex-wrap: wrap; align-items: start; gap: .5rem; }
 .options .input-action input { flex: 1 1 12rem; }
 .mode-choices { border-block: 1px solid var(--rule); padding-block: .35rem; }
