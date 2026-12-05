@@ -20,7 +20,7 @@ else
   default_target="$HOME/.local/share/PrintOSHelper/extension"
 fi
 
-REPO="${PRINTOS_GITHUB_REPO:-OWNER/REPO}"
+REPO="${PRINTOS_GITHUB_REPO:-Tro48/printos-knives-calculator}"
 TARGET="${PRINTOS_EXTENSION_DIR:-$default_target}"
 ASSET_NAME="plugin-dist.zip"
 

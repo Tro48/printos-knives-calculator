@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Обновляет распакованное расширение PrintOS Помощник из GitHub Releases.
 
@@ -38,7 +38,7 @@ function Find-ExtensionRoot {
   return $manifest.DirectoryName
 }
 
-if ([string]::IsNullOrWhiteSpace($Repo)) { $Repo = 'OWNER/REPO' }
+if ([string]::IsNullOrWhiteSpace($Repo)) { $Repo = 'Tro48/printos-knives-calculator' }
 $Repo = $Repo.Trim().Trim('/')
 if ($Repo -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
   throw 'Укажите репозиторий в формате owner/repo через -Repo или PRINTOS_GITHUB_REPO.'

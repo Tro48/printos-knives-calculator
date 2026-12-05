@@ -17,5 +17,5 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   },
   defaultMode: 'knives',
   allowedHosts: [],
-  githubRepo: '',
+  githubRepo: 'Tro48/printos-knives-calculator',
 };

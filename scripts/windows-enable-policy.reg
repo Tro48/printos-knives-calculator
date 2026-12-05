@@ -5,13 +5,12 @@ Windows Registry Editor Version 5.00
 ; Google Chrome и Яндекс.Браузер (Windows)
 ;
 ; ПЕРЕД ПРИМЕНЕНИЕМ:
-;   1. Замените EXTENSION_ID на 32-символьный ID расширения
-;      (он же appid в updates.xml и CRX_EXTENSION_ID в CI).
-;   2. Замените OWNER/REPO в комментарии ниже на свой GitHub-репозиторий.
-;   3. Закройте браузеры, примените файл двойным щелчком (нужны права
-;      администратора) и запустите браузер снова.
+;   1. Закройте браузеры (Chrome и/или Яндекс.Браузер).
+;   2. Примените файл двойным щелчком (нужны права администратора).
+;   3. Запустите браузер снова.
 ;
-; Источник обновлений: https://github.com/OWNER/REPO/releases/latest/download/updates.xml
+; ID расширения: dpkbjcpkckgjlkgpannfbnnekfgfhjhk
+; Источник обновлений: https://github.com/Tro48/printos-knives-calculator/releases/latest/download/updates.xml
 ; Политика разрешает установку/обновление только с https://github.com/*.
 ;
 ; Ключи политики:
@@ -27,10 +26,10 @@ Windows Registry Editor Version 5.00
 "1"="https://github.com/*"
 
 [HKEY_LOCAL_MACHINE\Software\Policies\Google\Chrome\ExtensionInstallAllowlist]
-"1"="EXTENSION_ID"
+"1"="dpkbjcpkckgjlkgpannfbnnekfgfhjhk"
 
 [HKEY_LOCAL_MACHINE\Software\Policies\Yandex\YandexBrowser\ExtensionInstallSources]
 "1"="https://github.com/*"
 
 [HKEY_LOCAL_MACHINE\Software\Policies\Yandex\YandexBrowser\ExtensionInstallAllowlist]
-"1"="EXTENSION_ID"
+"1"="dpkbjcpkckgjlkgpannfbnnekfgfhjhk"
