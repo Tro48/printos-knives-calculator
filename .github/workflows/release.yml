@@ -2,8 +2,9 @@ name: Release extension
 
 on:
   push:
-    tags:
-      - 'v*.*.*'
+    branches:
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -33,8 +34,26 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Resolve release tag from package.json
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          tag="v${version}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Релиз ${tag} уже существует. Для нового релиза обновите version в package.json."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Prepare CRX signing key
         id: crx
+        if: steps.meta.outputs.exists == 'false'
         env:
           CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
         run: |
@@ -71,17 +90,19 @@ jobs:
         run: npm run build
 
       - name: Package unpacked extension
+        if: steps.meta.outputs.exists == 'false'
         run: |
           cd dist
           zip -r -9 ../plugin-dist.zip .
 
       - name: Sign CRX3 package
-        if: steps.crx.outputs.available == 'true'
+        if: steps.meta.outputs.exists == 'false' && steps.crx.outputs.available == 'true'
         run: |
           npx --yes crx3@2 -p "${{ steps.crx.outputs.key_file }}" \
             -o plugin.crx dist
 
       - name: Generate updates.xml
+        if: steps.meta.outputs.exists == 'false'
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           CRX_EXTENSION_ID: ${{ secrets.CRX_EXTENSION_ID }}
@@ -111,6 +132,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --appid "$app_id"
 
       - name: Collect release artifacts
+        if: steps.meta.outputs.exists == 'false'
         run: |
           mkdir -p release
           cp plugin-dist.zip release/
@@ -120,7 +142,11 @@ jobs:
           fi
 
       - name: Publish GitHub Release
+        if: steps.meta.outputs.exists == 'false'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: release/*
           generate_release_notes: true
