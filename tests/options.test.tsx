@@ -223,40 +223,38 @@ it('persists whether the floating widget is shown on PrintOS pages', async () =>
   expect((await getStorage('settings')).showFloatingWidget).toBe(true);
 });
 
-it('persists a custom finishing option and removes one of the defaults', async () => {
+it('starts with an empty finishing list, persists added options, and deletes each option cleanly', async () => {
   render(<GeneralSettings />);
-  const name = await screen.findByLabelText('Название');
+  expect(await screen.findByText('Список отделок пуст.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Сбросить отделки' })).toBeNull();
+  expect((await getStorage('settings')).finishingOptions).toEqual([]);
+
+  const name = screen.getByLabelText('Название');
   const meters = screen.getByLabelText('Метры');
   const mode = screen.getByLabelText('Тип');
-  type(name, 'Тиснение');
-  type(meters, '45');
+  type(name, 'Ламинация');
+  type(meters, '30');
   fireEvent.change(mode, { target: { value: 'min_allowance' } });
   fireEvent.click(button('Добавить отделку'));
-  expect(await screen.findByRole('button', { name: 'Удалить Тиснение' })).toBeTruthy();
-  await waitFor(async () => {
-    expect((await getStorage('settings')).finishingOptions).toContainEqual({
-      id: expect.any(String), name: 'Тиснение', meters: 45, mode: 'min_allowance',
-    });
-  });
-  fireEvent.click(button('Удалить 3D отделка'));
-  await waitFor(async () => {
-    const options = (await getStorage('settings')).finishingOptions;
-    expect(options.map((option) => option.name)).not.toContain('3D отделка');
-    expect(options).toContainEqual(expect.objectContaining({ name: 'Тиснение' }));
-  });
-});
+  expect(await screen.findByRole('button', { name: 'Удалить Ламинация' })).toBeTruthy();
 
-it('leaves an empty finishing list after deleting every option without restoring defaults', async () => {
-  render(<GeneralSettings />);
-  await screen.findByLabelText('Название');
-  for (const name of ['Матовая ламинация', '3D отделка', 'СЦО']) {
-    fireEvent.click(button(`Удалить ${name}`));
-    await waitFor(() => expect(screen.queryByRole('button', { name: `Удалить ${name}` })).toBeNull());
-  }
-  expect(await screen.findByText('Список отделок пуст.')).toBeTruthy();
+  type(name, 'Тиснение');
+  type(meters, '45');
+  fireEvent.change(mode, { target: { value: 'add' } });
+  fireEvent.click(button('Добавить отделку'));
+  expect(await screen.findByRole('button', { name: 'Удалить Тиснение' })).toBeTruthy();
+
   await waitFor(async () => {
-    expect((await getStorage('settings')).finishingOptions).toEqual([]);
+    expect((await getStorage('settings')).finishingOptions).toEqual([
+      { id: expect.any(String), name: 'Ламинация', meters: 30, mode: 'min_allowance' },
+      { id: expect.any(String), name: 'Тиснение', meters: 45, mode: 'add' },
+    ]);
   });
+
+  fireEvent.click(button('Удалить Ламинация'));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Удалить Ламинация' })).toBeNull());
+  fireEvent.click(button('Удалить Тиснение'));
+  expect(await screen.findByText('Список отделок пуст.')).toBeTruthy();
   expect((await getStorage('settings')).finishingOptions).toEqual([]);
-  expect(button('Сбросить отделки')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Сбросить отделки' })).toBeNull();
 });

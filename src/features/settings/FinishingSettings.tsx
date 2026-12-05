@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { FinishingOption, FinishingRuleMode, PluginSettings } from '../../shared/types/settings';
-import { DEFAULT_FINISHING_OPTIONS, resolveFinishingOptions } from '../../shared/types/settings';
+import { resolveFinishingOptions } from '../../shared/types/settings';
 import { Button } from '../../shared/ui/Button';
 
 interface FinishingSettingsProps {
@@ -16,18 +16,6 @@ const MODE_LABELS: Record<FinishingRuleMode, string> = {
 
 function ruleLabel(option: Pick<FinishingOption, 'meters' | 'mode'>): string {
   return option.mode === 'min_allowance' ? `мин. ${option.meters} м` : `+${option.meters} м`;
-}
-
-function isDefaultOptions(options: readonly FinishingOption[]): boolean {
-  return options.length === DEFAULT_FINISHING_OPTIONS.length &&
-    options.every((option, index) => {
-      const preset = DEFAULT_FINISHING_OPTIONS[index];
-      return preset !== undefined &&
-        option.id === preset.id &&
-        option.name === preset.name &&
-        option.meters === preset.meters &&
-        option.mode === preset.mode;
-    });
 }
 
 function parseMeters(raw: string): number | null {
@@ -77,11 +65,6 @@ export function FinishingSettings({ settings, onChange }: FinishingSettingsProps
     void onChange(options.filter((option) => option.id !== id));
   }
 
-  function resetOptions() {
-    void onChange(DEFAULT_FINISHING_OPTIONS.map((option) => ({ ...option })));
-    setError('');
-  }
-
   return (
     <section class="settings-card" aria-labelledby="finishing-heading">
       <h2 id="finishing-heading">Отделка для калькулятора</h2>
@@ -118,9 +101,6 @@ export function FinishingSettings({ settings, onChange }: FinishingSettingsProps
           <Button type="submit" aria-label="Добавить отделку">Добавить</Button>
         </div>
       </form>
-      {!isDefaultOptions(options) && <div>
-        <Button variant="secondary" onClick={resetOptions}>Сбросить отделки</Button>
-      </div>}
     </section>
   );
 }

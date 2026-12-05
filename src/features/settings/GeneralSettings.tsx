@@ -118,9 +118,9 @@ export function GeneralSettings() {
       </section>
       <FinishingSettings settings={settings}
         onChange={(finishingOptions) => setSettings((prev) => ({ ...prev, finishingOptions }))} />
+      <SettingsTransfer />
       <ReleaseSettings repo={settings.githubRepo} updateState={updateState}
         onSave={(githubRepo) => setSettings((prev) => ({ ...prev, githubRepo }))} />
-      <SettingsTransfer />
     </div>
   );
 }

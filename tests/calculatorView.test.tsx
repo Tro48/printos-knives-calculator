@@ -16,6 +16,13 @@ function enter(label: string, value: string) {
 afterEach(() => act(() => setStorage('settings', getDefaultValue('settings'))));
 
 it('calculates the reference order, recovers a failed apply, and clears fields for a new job', async () => {
+  await setStorage('settings', {
+    ...getDefaultValue('settings'),
+    finishingOptions: [
+      { id: 'matte-lam', name: 'Матовая ламинация', meters: 30, mode: 'min_allowance' },
+      { id: '3d', name: '3D отделка', meters: 70, mode: 'add' },
+    ],
+  });
   const apply = vi.fn().mockResolvedValueOnce({ ok: false, reason: 'Поле копий недоступно.' })
     .mockResolvedValue({ ok: true });
   const writeText = vi.fn().mockResolvedValue(undefined);
@@ -47,7 +54,7 @@ it('calculates the reference order, recovers a failed apply, and clears fields f
     expect(screen.getByText('160')).toBeTruthy();
     rerender(<CalculatorView snapshot={{ ...job, jobName: 'B.pdf' }} onApplyCopies={apply} />);
     expect(screen.getByLabelText<HTMLInputElement>('Тираж (шт.)').value).toBe('');
-    expect(screen.getByLabelText<HTMLInputElement>(/Матовая ламинация/).checked).toBe(false);
+    expect((await screen.findByLabelText<HTMLInputElement>(/Матовая ламинация/)).checked).toBe(false);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Применить тираж' }).disabled).toBe(true);
   } finally {
     clipboard.mockRestore();
@@ -103,6 +110,7 @@ it('keeps a pending write exclusive when the operator edits the quantity', async
 
 it('shows one job summary and a compact prompt until the quantity is available', () => {
   const { rerender } = render(<CalculatorView snapshot={null} />);
+  expect(screen.queryByRole('group', { name: 'Отделка' })).toBeNull();
   expect(screen.queryByRole('heading')).toBeNull();
   expect(screen.getByText('На странице задания PrintOS подключается автоматически.')).toBeTruthy();
   expect(screen.getByText('Нет данных оттиска.').closest('.result-bar')).toBeTruthy();
