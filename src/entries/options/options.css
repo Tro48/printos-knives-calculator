@@ -18,13 +18,17 @@
 .options nav a { min-height: 32px; font-weight: 600; }
 .options-main { display: grid; gap: 1.5rem; padding-block: clamp(1.5rem, 4vw, 3rem) 4rem; }
 .options :is(#general, #knives) { scroll-margin-block: 1rem; }
-.settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.settings-grid { display: block; column-count: 2; column-gap: 1rem; }
 .settings-card, .catalog {
   display: grid; min-width: 0; align-content: start; gap: 1rem;
-  padding: clamp(1rem, 2vw, 1.65rem); border: 1px solid var(--rule);
+  padding: clamp(1rem, 2vw, 1.5rem); border: 1px solid var(--rule);
   border-radius: 12px; background: var(--surface);
 }
-.release-card { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.settings-grid .settings-card { display: inline-grid; width: 100%; break-inside: avoid; margin-bottom: 1rem; }
+.settings-grid .release-card {
+  display: grid; column-span: all; grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start; margin-bottom: 0;
+}
 .release-card .update-banner { grid-column: 1 / -1; }
 .options button, .options input, .options select { font: inherit; color: inherit; }
 .options .button {
@@ -106,7 +110,8 @@
 .knife-fields .field { align-self: end; }
 .dialog-actions { justify-content: flex-end; padding-top: 1rem; border-top: 1px solid var(--rule); }
 @media (max-width: 48rem) {
-  .settings-grid, .release-card { grid-template-columns: minmax(0, 1fr); }
+  .settings-grid { column-count: 1; }
+  .settings-grid .release-card { grid-template-columns: minmax(0, 1fr); }
   .catalog-tools { align-items: start; }
 }
 @media (max-width: 32rem) {
