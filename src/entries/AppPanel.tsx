@@ -39,7 +39,7 @@ function Panel({ snapshot = null, onReadFromJob, onApplyCopies, headerTools, col
   return (
     <section class="panel" lang="ru" aria-label="PrintOS Помощник">
       <header class="panel-header">
-        <h1><span class="brand-mark" aria-hidden="true" />PrintOS Помощник</h1>
+        <h1><span class="brand-mark" aria-hidden="true" /><span class={collapsed ? 'sr-only' : undefined}>PrintOS Помощник</span></h1>
         {!collapsed && <Button variant="ghost" class="icon-button" aria-label="Настройки" title="Настройки"
           onClick={openSettings}><Icon name="settings" /></Button>}
         {headerTools}

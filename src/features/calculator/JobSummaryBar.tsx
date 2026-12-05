@@ -19,28 +19,27 @@ export function JobSummaryBar({ snapshot, onReadFromJob }: JobSummaryProps) {
       setState('failed');
     }
   }
+  if (!snapshot) return <p class="muted job-hint">Автоподключение на странице задания PrintOS.</p>;
+
   const values = [
-    ['Копии', snapshot?.currentCopies],
-    ['Метраж, м', snapshot?.currentMeters],
-    ['Рядов в копии', snapshot?.rowsPerCopy],
-    ['Оттиск, мм', snapshot?.repeatLengthMm],
+    ['Копии', snapshot.currentCopies],
+    ['Метраж, м', snapshot.currentMeters],
+    ['Рядов в копии', snapshot.rowsPerCopy],
+    ['Оттиск, мм', snapshot.repeatLengthMm],
   ] as const;
   return (
     <section class="job-card stack-small" aria-label="Задание PrintOS">
-      <h3>Задание PrintOS</h3>
-      {snapshot ? <>
-        <strong class="job-name">{snapshot.jobName ?? 'Имя задания недоступно'}</strong>
-        <dl class="metrics">{values.map(([label, value]) => (
-          <div key={label}><dt>{label}</dt><dd>{value?.toLocaleString('ru-RU', {
-            maximumFractionDigits: 8,
-          }) ?? 'Нет данных'}</dd></div>
-        ))}</dl>
-      </> : <p>На странице задания PrintOS помощник подключается автоматически.</p>}
-      {onReadFromJob && !snapshot?.impositionLoaded &&
+      <strong class="job-name">{snapshot.jobName ?? 'Имя задания недоступно'}</strong>
+      <dl class="metrics">{values.map(([label, value]) => (
+        <div key={label}><dt>{label}</dt><dd>{value?.toLocaleString('ru-RU', {
+          maximumFractionDigits: 8,
+        }) ?? 'Нет данных'}</dd></div>
+      ))}</dl>
+      {onReadFromJob && !snapshot.impositionLoaded &&
         <Button busy={reading} onClick={read}>{reading ? 'Считываем…' : 'Считать из задания'}</Button>}
       {reading && <p role="status">Загружаем данные оттиска…</p>}
-      {state === 'done' && snapshot?.impositionLoaded && <p role="status">Данные оттиска загружены.</p>}
-      {(state === 'failed' || state === 'done') && !snapshot?.impositionLoaded &&
+      {state === 'done' && snapshot.impositionLoaded && <p role="status">Данные оттиска загружены.</p>}
+      {(state === 'failed' || state === 'done') && !snapshot.impositionLoaded &&
         <p role="alert" class="error">Не удалось считать данные. Откройте вкладку «Шаг и оттиск» или повторите попытку.</p>}
     </section>
   );

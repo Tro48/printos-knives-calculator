@@ -8,7 +8,7 @@ import { DEFAULT_UPDATE_STATE } from '../src/shared/types/updater';
 
 afterEach(async () => {
   for (const key of ['knives', 'recentKnifeIds', 'settings'] as const) {
-    await setStorage(key, getDefaultValue(key));
+    await act(() => setStorage(key, getDefaultValue(key)));
   }
 });
 
@@ -22,20 +22,27 @@ it('cleans the actual input, records a selection once and reopens a recent knife
   const stop = subscribeToStorage('recentKnifeIds', changes);
   try {
     render(<AppPanel />);
-    const input = await screen.findByRole<HTMLInputElement>('searchbox');
+    const input = await screen.findByRole<HTMLInputElement>('searchbox', { name: 'Номер ножа' });
+    expect(input.placeholder).toBe('Номер ножа (например, 0055)');
+    expect(screen.queryByRole('heading', { name: /Справочник ножей|Недавние ножи/ })).toBeNull();
+    const status = screen.getByRole('status');
+    await waitFor(() => expect(status.classList.contains('sr-only')).toBe(true));
     fireEvent.input(input, { target: { value: 'HP-0055' } });
     await screen.findByText('3+3');
+    expect(status.classList.contains('sr-only')).toBe(true);
     fireEvent.input(input, { target: { value: '0055xyz' } });
     expect(input.value).toBe('0055');
     await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
     fireEvent.input(input, { target: { value: '1282' } });
+    expect(status.classList.contains('sr-only')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: '1282 (комплект)' }));
     await screen.findByText('6', { selector: 'dd' });
     expect(await getStorage('recentKnifeIds')).toEqual(['three', 'one']);
     fireEvent.click(screen.getByRole('button', { name: /Очистить/ }));
     expect(document.activeElement).toBe(input);
     fireEvent.input(input, { target: { value: '999' } });
-    expect(screen.getByText(/ничего не найдено/i)).toBeTruthy();
+    expect(status.textContent).toMatch(/ничего не найдено/i);
+    expect(status.classList.contains('sr-only')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'HP-0055' }));
     expect(await screen.findByText('3+3')).toBeTruthy();
     expect(await getStorage('recentKnifeIds')).toEqual(['one', 'three']);
@@ -87,12 +94,13 @@ it('restarts a failed panel without reloading the surrounding page', () => {
   expect(screen.getByText('Панель готова')).toBeTruthy();
 });
 
-it('opens settings directly in the popup and through messaging in the content script', () => {
+it('opens settings directly in the popup and through messaging in the content script', async () => {
   const openOptionsPage = vi.fn().mockResolvedValue(undefined);
   const sendMessage = vi.fn().mockResolvedValue(true);
   try {
     vi.stubGlobal('chrome', { runtime: { openOptionsPage, sendMessage } });
     render(<AppPanel />);
+    await screen.findByRole('searchbox');
     const settings = screen.getByRole('button', { name: 'Настройки' });
     fireEvent.click(settings);
     expect(openOptionsPage).toHaveBeenCalledOnce();

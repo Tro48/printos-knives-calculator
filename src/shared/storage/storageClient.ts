@@ -10,13 +10,20 @@ export interface WidgetPosition {
   y: number;
 }
 
+export interface WidgetSize {
+  width: number;
+  height: number;
+}
+
 export interface StorageSchema {
   settings: PluginSettings;
   knives: KnifeRecord[];
   recentKnifeIds: string[];
   updateState: UpdateState;
   widgetPosition: WidgetPosition;
+  widgetSize: WidgetSize;
   widgetCollapsed: boolean;
+  widgetPinned: boolean;
 }
 
 export type StorageKey = keyof StorageSchema;
@@ -30,7 +37,9 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
   'recentKnifeIds',
   'updateState',
   'widgetPosition',
+  'widgetSize',
   'widgetCollapsed',
+  'widgetPinned',
 ];
 
 export const DEFAULT_STORAGE_VALUES: StorageSchema = {
@@ -39,7 +48,9 @@ export const DEFAULT_STORAGE_VALUES: StorageSchema = {
   recentKnifeIds: [],
   updateState: DEFAULT_UPDATE_STATE,
   widgetPosition: { x: 20, y: 20 },
+  widgetSize: { width: 320, height: 420 },
   widgetCollapsed: false,
+  widgetPinned: false,
 };
 
 type MemoryListener = (newValue: unknown, oldValue: unknown) => void;
@@ -135,17 +146,19 @@ export async function setStorage<K extends StorageKey>(
   key: K,
   value: StorageSchema[K],
 ): Promise<void> {
-  const oldValue = readMemory(key);
-  const next = cloneValue(value);
+  return setStorageValues({ [key]: value });
+}
+
+export async function setStorageValues(values: Partial<StorageSchema>): Promise<void> {
+  const next = cloneValue(values);
+  const keys = Object.keys(next) as StorageKey[];
+  const changes = keys.map((key) => ({ key, previous: readMemory(key) }));
   const area = getStorageArea();
+  if (area) await area.set(next);
 
-  if (area) {
-    await area.set<Record<string, unknown>>({ [key]: next });
-  }
-
-  memoryStore.set(key, next);
+  for (const key of keys) memoryStore.set(key, next[key]);
   if (!area || !hasChromeChangeEvents()) {
-    notifyMemoryListeners(key, oldValue, next);
+    for (const { key, previous } of changes) notifyMemoryListeners(key, previous, next[key]);
   }
 }
 

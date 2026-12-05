@@ -1,5 +1,6 @@
 import { fireEvent, waitFor, within } from '@testing-library/preact';
 import { afterEach, expect, it, vi } from 'vitest';
+import theme from '../src/shared/styles/theme.css?inline';
 import { getDefaultValue, getStorage, setStorage } from '../src/shared/storage/storageClient';
 
 function allowHost(allowed: boolean) {
@@ -38,14 +39,21 @@ it('creates no nodes on blocked hosts and follows card visibility, replacement a
   fireEvent.click(widget.getByRole('button', { name: /Переместить/ }));
   fireEvent.click(widget.getByRole('button', { name: 'Вправо' }));
   await waitFor(async () => expect((await getStorage('widgetPosition')).x).toBeGreaterThan(20));
+  fireEvent.click(widget.getByRole('button', { name: 'Закрепить панель' }));
+  await waitFor(async () => expect(await getStorage('widgetPinned')).toBe(true));
+  await setStorage('widgetSize', { width: 520, height: 340 });
   view.style.display = 'none';
   await waitFor(() => expect(host()).toBeNull());
   view.style.display = 'block';
   await waitFor(() => expect(host()?.shadowRoot?.querySelector('[aria-label="Развернуть панель"]')).toBeTruthy());
+  expect(await getStorage('widgetSize')).toEqual({ width: 520, height: 340 });
+  expect(await getStorage('widgetPinned')).toBe(true);
   view.remove();
   await waitFor(() => expect(host()).toBeNull());
   document.body.append(view);
   await waitFor(() => expect(host()).toBeTruthy());
+  expect(await getStorage('widgetSize')).toEqual({ width: 520, height: 340 });
+  expect(await getStorage('widgetPinned')).toBe(true);
   await allowHost(false);
   await waitFor(() => expect(host()).toBeNull());
   view.remove();
@@ -92,4 +100,17 @@ it('reads lazy imposition fields, restores the tab and writes only to the displa
   await ui.findByText('Заказ_2.pdf');
   expect(quantity.value).toBe('25');
   expect(ui.getByLabelText<HTMLInputElement>('Тираж по заявке (шт.)').value).toBe('');
+});
+
+it('ships the graphite and slate-blue themes in the content stylesheet', () => {
+  const [light, dark] = theme.split(/@media\s*\(prefers-color-scheme:\s*dark\)/);
+  for (const [palette, tokens] of [
+    [light, { bg: '#f3f4f6', 'surface-muted': '#e8eaef', accent: '#2563eb' }],
+    [dark, { bg: '#18191c', surface: '#202226', 'surface-muted': '#2b2e35', accent: '#6aa6ff', success: '#8bbaff' }],
+  ] as const) {
+    for (const [token, color] of Object.entries(tokens)) {
+      expect(palette).toMatch(new RegExp(`--${token}:\\s*${color}\\b`));
+    }
+  }
+  expect(theme).not.toMatch(/#(?:006653|1d2d29|88e6c9)\b/i);
 });

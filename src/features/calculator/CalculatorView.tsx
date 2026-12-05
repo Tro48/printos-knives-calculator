@@ -44,38 +44,43 @@ function CalculatorForm({ snapshot, onReadFromJob, onApplyCopies }: CalculatorVi
   const copiesResult = result && Number.isSafeInteger(result.copiesResult) ? result.copiesResult : null;
 
   return (
-    <div class="stack">
-      <h2>Калькулятор тиража</h2>
-      <JobSummaryBar snapshot={snapshot} onReadFromJob={onReadFromJob} />
-      <div class="field-pair">
-        <NumberField label="Количество ручьев" value={streams} onChange={setStreams} error={countError(streams)} required />
-        <NumberField label="Этикеток в ряду" value={labelsPerRow} onChange={setLabelsPerRow} error={countError(labelsPerRow)} required />
+    <div class="calc-layout">
+      <div class="calc-inputs">
+        <div class="field-pair">
+          <NumberField label="Количество ручьев" value={streams} onChange={setStreams} error={countError(streams)} required />
+          <NumberField label="Этикеток в ряду" value={labelsPerRow} onChange={setLabelsPerRow} error={countError(labelsPerRow)} required />
+        </div>
+        <NumberField label="Тираж по заявке (шт.)" value={orderQuantity} onChange={setOrderQuantity}
+          error={countError(orderQuantity)} required />
+        <fieldset class="finishing">
+          <legend>Отделка</legend>
+          <Checkbox label="Матовая ламинация" note="мин. 30 м" checked={isMatteLam} onChange={setMatteLam} />
+          <Checkbox label="3D отделка" note="+70 м" checked={is3D} onChange={set3D} />
+          <Checkbox label="СЦО" note="+100 м" checked={isSCO} onChange={setSCO} />
+        </fieldset>
+        <NumberField label="Доп. надбавка (м)" decimal value={extraMeters} placeholder="0" onChange={setExtraMeters}
+          error={Number.isFinite(extra) ? undefined : 'Введите число от 0.'} />
       </div>
-      <NumberField label="Тираж по заявке (шт.)" value={orderQuantity} onChange={setOrderQuantity}
-        error={countError(orderQuantity)} required />
-      <fieldset class="finishing">
-        <legend>Отделка</legend>
-        <Checkbox label="Матовая ламинация" note="мин. 30 м" checked={isMatteLam} onChange={setMatteLam} />
-        <Checkbox label="3D отделка" note="+70 м" checked={is3D} onChange={set3D} />
-        <Checkbox label="СЦО" note="+100 м" checked={isSCO} onChange={setSCO} />
-      </fieldset>
-      <NumberField label="Доп. надбавка (м)" decimal value={extraMeters} placeholder="0" onChange={setExtraMeters}
-        error={Number.isFinite(extra) ? undefined : 'Введите число от 0.'} />
-      <section class="result stack-small" aria-label="Результат расчёта" aria-live="polite" aria-atomic="true">
-        <h3>Копий на печать</h3>
-        {result && copiesResult !== null ? <>
-          <strong class="result-value">{copiesResult.toLocaleString('ru-RU')}</strong>
-          <dl>
-            <div class="detail-row"><dt>Этикеток в копии</dt><dd>{result.labelsPerCopy.toLocaleString('ru-RU')}</dd></div>
-            <div class="detail-row"><dt>Чистый метраж</dt><dd>{meters.format(result.baseMeters)} м</dd></div>
-            <div class="detail-row"><dt>Надбавка</dt><dd>{meters.format(result.totalMeters - result.baseMeters)} м</dd></div>
-            <div class="detail-row"><dt>Итого метров</dt><dd>{meters.format(result.totalMeters)} м</dd></div>
-          </dl>
-        </> : <p>{result ? 'Расчёт выходит за допустимый диапазон.' :
-          !snapshot?.impositionLoaded ? 'Для расчёта нужны данные оттиска из задания.' :
-          'Укажите ручьи, этикетки в ряду и тираж по заявке.'}</p>}
-      </section>
-      <ApplyCopiesButton copies={copiesResult} onApplyCopies={onApplyCopies} />
+      <div class="calc-side">
+        <JobSummaryBar snapshot={snapshot} onReadFromJob={onReadFromJob} />
+        <section class="result stack-small" aria-label="Результат расчёта" aria-live="polite" aria-atomic="true">
+          {result && copiesResult !== null ? <>
+            <div class="result-head">
+              <span class="muted">Копий на печать</span>
+              <strong class="result-value">{copiesResult.toLocaleString('ru-RU')}</strong>
+            </div>
+            <dl>
+              <div class="detail-row"><dt>Этикеток в копии</dt><dd>{result.labelsPerCopy.toLocaleString('ru-RU')}</dd></div>
+              <div class="detail-row"><dt>Чистый метраж</dt><dd>{meters.format(result.baseMeters)} м</dd></div>
+              <div class="detail-row"><dt>Надбавка</dt><dd>{meters.format(result.totalMeters - result.baseMeters)} м</dd></div>
+              <div class="detail-row"><dt>Итого метров</dt><dd>{meters.format(result.totalMeters)} м</dd></div>
+            </dl>
+          </> : <p class="muted">{result ? 'Расчёт выходит за допустимый диапазон.' :
+            !snapshot?.impositionLoaded ? 'Нет данных оттиска.' :
+            'Введите параметры.'}</p>}
+        </section>
+        <ApplyCopiesButton copies={copiesResult} onApplyCopies={onApplyCopies} />
+      </div>
     </div>
   );
 }

@@ -27,7 +27,7 @@ it('calculates the reference order, recovers a failed apply, and clears fields f
     fireEvent.click(screen.getByLabelText(/Матовая ламинация/));
     fireEvent.click(screen.getByLabelText(/3D отделка/));
     enter('Доп. надбавка (м)', '15');
-    expect(screen.getByText('160')).toBeTruthy();
+    expect(screen.getByText('160').closest('.result-head')?.textContent).toContain('Копий на печать');
     const applyButton = screen.getByRole<HTMLButtonElement>('button', { name: 'Применить тираж' });
     fireEvent.click(applyButton);
     expect(apply).toHaveBeenCalledWith(160);
@@ -73,4 +73,15 @@ it('keeps a pending write exclusive when the operator edits the quantity', async
   finish?.({ ok: true });
   await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Применить тираж' }).disabled).toBe(false));
   expect(screen.queryByText(/Тираж применён/)).toBeNull();
+});
+
+it('keeps the job hint and incomplete result compact and groups inputs before results', () => {
+  const { rerender } = render(<CalculatorView snapshot={null} />);
+  expect(screen.queryByRole('heading')).toBeNull();
+  expect(screen.getByText(/странице задания PrintOS/i).classList.contains('muted')).toBe(true);
+  expect(screen.getByText('Нет данных оттиска.').closest('.calc-side')).toBeTruthy();
+  expect(screen.getByLabelText('Количество ручьев').closest('.calc-inputs')).toBeTruthy();
+  rerender(<CalculatorView snapshot={job} />);
+  expect(screen.getByText('Введите параметры.').closest('.result')).toBeTruthy();
+  expect(screen.getByText('A.pdf').closest('.calc-side')).toBeTruthy();
 });

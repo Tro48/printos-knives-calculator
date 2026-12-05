@@ -35,11 +35,11 @@
 .options .button--primary:hover:enabled { background: var(--accent-hover); }
 .options .button--ghost { background: transparent; border-color: transparent; color: var(--text-muted); }
 .options .button--ghost:hover:enabled { background: var(--surface-muted); color: var(--text); }
-.options .button--danger { color: var(--danger); border-color: var(--danger); }
+.options .button--danger { color: var(--danger-ink); border-color: var(--danger); }
 .options button:disabled { color: var(--text-muted); background: var(--surface-muted); border-color: var(--rule); cursor: default; }
 .options input:not([type="checkbox"]), .options select {
   width: 100%; min-width: 0; min-height: 40px; padding: .55rem .7rem; border-radius: 7px;
-  border: 1px solid var(--border); background: var(--surface);
+  border: 1px solid var(--control-border); background: var(--surface);
 }
 .options input::placeholder { color: var(--text-muted); opacity: 1; }
 .options input[aria-invalid="true"] { border-color: var(--danger); }
@@ -87,7 +87,7 @@
   background: var(--surface); color: var(--text); box-shadow: var(--shadow);
   border: 1px solid var(--border); border-radius: 12px;
 }
-.knife-dialog::backdrop { background: rgb(10 24 20 / 60%); }
+.knife-dialog::backdrop { background: rgb(0 0 0 / 60%); }
 .knife-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1rem; }
 .knife-fields .field { align-self: end; }
 .dialog-actions { justify-content: flex-end; padding-top: 1rem; border-top: 1px solid var(--rule); }

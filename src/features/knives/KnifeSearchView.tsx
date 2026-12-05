@@ -22,6 +22,8 @@ export function KnifeSearchView() {
   const history = resolveRecentKnives(recent ?? [], knives ?? []).slice(0, 5);
   const showMatches = matches.length > 1 || (matches.length === 1 && exact.length === 0);
 
+  const quietStatus = selected || (knives?.length && (!query || matches.length === 1));
+
   useEffect(() => {
     if (historyReady && selectedId) void setRecent((previous) => pushRecentKnife(previous ?? [], selectedId));
   }, [historyReady, query, selectedId, setRecent]);
@@ -37,51 +39,53 @@ export function KnifeSearchView() {
   }
 
   return (
-    <div class="stack">
-      <h2>Справочник ножей</h2>
-      <div class="field">
-        <label for={id}>Номер ножа</label>
-        <div class="search-row">
-          <input ref={input} id={id} type="search" inputMode="numeric" autoComplete="off"
-            spellcheck={false} value={query} placeholder="Например, 0055" onInput={(event) => {
-              const field = event.currentTarget;
-              const digits = sanitizeDigitQuery(field.value);
-              if (field.value !== digits) field.value = digits;
-              if (digits !== query) changeQuery(digits);
-            }} />
-          <Button variant="ghost" disabled={!query && !selected} onClick={() => {
-            changeQuery('');
-            input.current?.focus();
-          }}>Очистить</Button>
+    <div class="knives-layout">
+      <div class="knives-controls">
+        <div class="field">
+          <label for={id} class="sr-only">Номер ножа</label>
+          <div class="search-row">
+            <input ref={input} id={id} type="search" inputMode="numeric" autoComplete="off"
+              spellcheck={false} value={query} placeholder="Номер ножа (например, 0055)" onInput={(event) => {
+                const field = event.currentTarget;
+                const digits = sanitizeDigitQuery(field.value);
+                if (field.value !== digits) field.value = digits;
+                if (digits !== query) changeQuery(digits);
+              }} />
+            <Button variant="ghost" disabled={!query && !selected} onClick={() => {
+              changeQuery('');
+              input.current?.focus();
+            }}>Очистить</Button>
+          </div>
         </div>
+        {history.length > 0 && (
+          <section class="stack-small" aria-label="Недавние ножи">
+            <div class="chips">{history.map((knife) => (
+              <Button key={knife.id} class="chip" onClick={() => openRecent(knife)}>{knife.name}</Button>
+            ))}</div>
+          </section>
+        )}
       </div>
-      {history.length > 0 && (
-        <section class="stack-small" aria-label="Недавние ножи">
-          <h3>Недавние ножи</h3>
-          <div class="chips">{history.map((knife) => (
-            <Button key={knife.id} class="chip" onClick={() => openRecent(knife)}>{knife.name}</Button>
-          ))}</div>
-        </section>
-      )}
-      <p role="status" aria-atomic="true" class={selected ? 'sr-only' : 'search-status'}>
-        {selected ? `Открыта карточка ножа ${selected.name}.` :
-          !knives ? 'Загружаем справочник…' : !knives.length ? 'Справочник пуст. Добавьте ножи в настройках.' :
-          !query ? 'Введите цифры из номера или маркировки ножа.' :
-          matches.length ? `Найдено ножей: ${matches.length}. Выберите нож.` :
-          'Ничего не найдено. Проверьте номер ножа.'}
-      </p>
-      {selected && <KnifeDetailsCard knife={selected} />}
-      {showMatches && (
-        <ul class="match-list" aria-label="Результаты поиска">
-          {matches.map(({ knife }) => (
-            <li key={knife.id}>
-              <button type="button" aria-pressed={selectedId === knife.id} onClick={() => setPickedId(knife.id)}>
-                {knife.name}<span aria-hidden="true">{selectedId === knife.id ? '✓' : '›'}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div class="knives-output">
+        <p role="status" aria-atomic="true" class={quietStatus ? 'sr-only' : 'search-status'}>
+          {selected ? `Открыта карточка ножа ${selected.name}.` :
+            !knives ? 'Загружаем справочник…' : !knives.length ? 'Справочник пуст. Добавьте ножи в настройках.' :
+            !query ? 'Введите цифры из номера или маркировки ножа.' :
+            matches.length ? `Найдено ножей: ${matches.length}. Выберите нож.` :
+            'Ничего не найдено. Проверьте номер ножа.'}
+        </p>
+        {selected && <KnifeDetailsCard knife={selected} />}
+        {showMatches && (
+          <ul class="match-list" aria-label="Результаты поиска">
+            {matches.map(({ knife }) => (
+              <li key={knife.id}>
+                <button type="button" aria-pressed={selectedId === knife.id} onClick={() => setPickedId(knife.id)}>
+                  {knife.name}<span aria-hidden="true">{selectedId === knife.id ? '✓' : '›'}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
