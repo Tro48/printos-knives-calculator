@@ -39,7 +39,7 @@
     </dict>
     <dict>
       <key>PayloadType</key>
-      <string>ru.yandex.desktop.browser</string>
+      <string>ru.yandex.desktop.yandex-browser</string>
       <key>PayloadIdentifier</key>
       <string>com.printos.helper.yandex.policy</string>
       <key>PayloadUUID</key>
