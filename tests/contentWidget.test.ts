@@ -1,0 +1,95 @@
+import { fireEvent, waitFor, within } from '@testing-library/preact';
+import { afterEach, expect, it, vi } from 'vitest';
+import { getDefaultValue, getStorage, setStorage } from '../src/shared/storage/storageClient';
+
+function allowHost(allowed: boolean) {
+  return setStorage('settings', {
+    ...getDefaultValue('settings'), allowedHosts: allowed ? [location.host] : [],
+  });
+}
+
+afterEach(async () => {
+  await allowHost(false);
+  await setStorage('widgetCollapsed', false);
+  await setStorage('widgetPosition', getDefaultValue('widgetPosition'));
+  vi.unstubAllGlobals();
+  document.body.replaceChildren();
+});
+
+it('creates no nodes on blocked hosts and follows card visibility, replacement and revocation', async () => {
+  const view = document.createElement('div');
+  view.id = 'job_properties_view';
+  view.style.display = 'block';
+  document.body.append(view);
+  const createElement = vi.spyOn(document, 'createElement');
+  const host = () => document.getElementById('printos-helper-root');
+  await import('../src/entries/content/main');
+  expect(createElement).not.toHaveBeenCalled();
+  expect(host()).toBeNull();
+  createElement.mockRestore();
+  await allowHost(true);
+  await waitFor(() => expect(host()?.shadowRoot).toBeTruthy());
+  const root = host()!.shadowRoot!;
+  expect(root.querySelector('style')?.textContent).toContain('--focus-ring');
+  const widget = within(root.querySelector<HTMLElement>('.widget')!);
+  fireEvent.click(widget.getByRole('button', { name: /Свернуть/ }));
+  await waitFor(async () => expect(await getStorage('widgetCollapsed')).toBe(true));
+  expect(widget.queryByRole('tablist')).toBeNull();
+  fireEvent.click(widget.getByRole('button', { name: /Переместить/ }));
+  fireEvent.click(widget.getByRole('button', { name: 'Вправо' }));
+  await waitFor(async () => expect((await getStorage('widgetPosition')).x).toBeGreaterThan(20));
+  view.style.display = 'none';
+  await waitFor(() => expect(host()).toBeNull());
+  view.style.display = 'block';
+  await waitFor(() => expect(host()?.shadowRoot?.querySelector('[aria-label="Развернуть панель"]')).toBeTruthy());
+  view.remove();
+  await waitFor(() => expect(host()).toBeNull());
+  document.body.append(view);
+  await waitFor(() => expect(host()).toBeTruthy());
+  await allowHost(false);
+  await waitFor(() => expect(host()).toBeNull());
+  view.remove();
+});
+
+it('reads lazy imposition fields, restores the tab and writes only to the displayed job', async () => {
+  await import('../src/entries/content/main');
+  // A frame supplies a native jsdom Window for the adapter's YUI MouseEvents.
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  vi.stubGlobal('document', frame.contentDocument!);
+  document.body.innerHTML = `<div id="job_properties_view" style="display:block">
+    <div id="job_prob_title">Заказ_1.pdf</div>
+    <ul><li class="selected"><button id="General_acc">Задание</button></li>
+    <li><button id="Imposition_acc">Шаг и оттиск</button></li></ul>
+    <div id="Imposition_acc_container"></div>
+    <div id="QuantityBlock_body"><input value="25"></div></div>`;
+  const imposition = document.getElementById('Imposition_acc_container')!;
+  document.getElementById('Imposition_acc')!.addEventListener('click', () => {
+    imposition.innerHTML = '<div id="LnP_Step.Columns_value_cp">1 x 10</div>' +
+      '<div id="LnP_Preview.ActualRepeatArea.Width_value">300 x 963.08 мм</div>';
+  });
+  document.getElementById('General_acc')!.addEventListener('click', () => imposition.replaceChildren());
+  await setStorage('settings', {
+    ...getDefaultValue('settings'), allowedHosts: [location.host], defaultMode: 'calculator',
+  });
+  const root = document.getElementById('printos-helper-root')!.shadowRoot!;
+  const ui = within(root.querySelector<HTMLElement>('.widget')!);
+  fireEvent.click(await ui.findByRole('button', { name: 'Считать из задания' }));
+  await ui.findByText('Данные оттиска загружены.');
+  expect(imposition.childElementCount).toBe(0);
+  for (const [label, value] of [['Количество ручьев', '15'], ['Этикеток в ряду', '5'], ['Тираж по заявке (шт.)', '30000']] as const) {
+    fireEvent.input(ui.getByLabelText(label), { target: { value } });
+  }
+  fireEvent.click(ui.getByRole('button', { name: 'Применить тираж' }));
+  const quantity = document.querySelector<HTMLInputElement>('#QuantityBlock_body input')!;
+  expect(quantity.value).toBe('51');
+  await ui.findByText(/Тираж применён/);
+  quantity.remove();
+  fireEvent.click(ui.getByRole('button', { name: 'Применить тираж' }));
+  document.getElementById('job_prob_title')!.textContent = 'Заказ_2.pdf';
+  quantity.value = '25';
+  document.getElementById('QuantityBlock_body')!.append(quantity);
+  await ui.findByText('Заказ_2.pdf');
+  expect(quantity.value).toBe('25');
+  expect(ui.getByLabelText<HTMLInputElement>('Тираж по заявке (шт.)').value).toBe('');
+});

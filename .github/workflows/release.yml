@@ -1,0 +1,126 @@
+name: Release extension
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Prepare CRX signing key
+        id: crx
+        env:
+          CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          key_file="$RUNNER_TEMP/crx-private-key.pem"
+          if [ -z "${CRX_PRIVATE_KEY:-}" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "CRX_PRIVATE_KEY не задан — plugin.crx будет пропущен."
+            exit 0
+          fi
+
+          if printf '%s' "$CRX_PRIVATE_KEY" | grep -q 'BEGIN .*PRIVATE KEY'; then
+            printf '%s\n' "$CRX_PRIVATE_KEY" > "$key_file"
+          else
+            printf '%s' "$CRX_PRIVATE_KEY" | base64 --decode > "$key_file"
+          fi
+          chmod 600 "$key_file"
+
+          if ! openssl pkey -in "$key_file" -pubout -outform DER \
+            -out "$RUNNER_TEMP/crx-public-key.der" 2>/dev/null; then
+            openssl rsa -in "$key_file" -pubout -outform DER \
+              -out "$RUNNER_TEMP/crx-public-key.der"
+          fi
+          public_key="$(base64 -w 0 < "$RUNNER_TEMP/crx-public-key.der")"
+
+          echo "available=true" >> "$GITHUB_OUTPUT"
+          echo "key_file=$key_file" >> "$GITHUB_OUTPUT"
+          echo "public_key=$public_key" >> "$GITHUB_OUTPUT"
+
+      - name: Build extension
+        env:
+          CRX_PUBLIC_KEY: ${{ steps.crx.outputs.public_key }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: npm run build
+
+      - name: Package unpacked extension
+        run: |
+          cd dist
+          zip -r -9 ../plugin-dist.zip .
+
+      - name: Sign CRX3 package
+        if: steps.crx.outputs.available == 'true'
+        run: |
+          npx --yes crx3@2 -p "${{ steps.crx.outputs.key_file }}" \
+            -o plugin.crx dist
+
+      - name: Generate updates.xml
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          CRX_EXTENSION_ID: ${{ secrets.CRX_EXTENSION_ID }}
+          CRX_PUBLIC_KEY: ${{ steps.crx.outputs.public_key }}
+        run: |
+          set -euo pipefail
+          app_id="${CRX_EXTENSION_ID:-}"
+          if [ -z "$app_id" ] && [ -n "${CRX_PUBLIC_KEY:-}" ]; then
+            app_id="$(node -e '
+              const crypto = require("node:crypto");
+              const chars = "abcdefghijklmnop";
+              const digest = crypto.createHash("sha256")
+                .update(Buffer.from(process.env.CRX_PUBLIC_KEY, "base64"))
+                .digest();
+              let id = "";
+              for (let i = 0; i < 16; i += 1) {
+                id += chars[digest[i] >> 4] + chars[digest[i] & 15];
+              }
+              process.stdout.write(id);
+            ')"
+          fi
+          if [ -z "$app_id" ]; then
+            echo "Задайте секрет CRX_EXTENSION_ID или CRX_PRIVATE_KEY." >&2
+            exit 1
+          fi
+          node scripts/build-crx-manifest.mjs \
+            --repo "$GITHUB_REPOSITORY" --appid "$app_id"
+
+      - name: Collect release artifacts
+        run: |
+          mkdir -p release
+          cp plugin-dist.zip release/
+          cp dist/updates.xml release/
+          if [ -f plugin.crx ]; then
+            cp plugin.crx release/
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true

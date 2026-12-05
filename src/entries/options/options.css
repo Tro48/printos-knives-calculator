@@ -1,0 +1,102 @@
+.options {
+  margin: 0; color: var(--text); background: var(--bg);
+  font: inherit; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+}
+.options :is(h1, h2, p, ul, dl, dd) { margin: 0; }
+.options h1 { font-size: clamp(2rem, 4vw, 2.85rem); line-height: 1.12; letter-spacing: -.04em; }
+.options h2 { font-size: 1.35rem; line-height: 1.3; letter-spacing: -.025em; }
+.options-wrap { width: min(100% - 2rem, 76rem); margin-inline: auto; }
+.options-header { background: var(--surface); border-bottom: 1px solid var(--rule); }
+.options-header .options-wrap {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  padding-block: 1rem; gap: .5rem 2rem;
+}
+.options-brand { display: flex; align-items: center; gap: .65rem; font-size: 1.1rem; font-weight: 700; }
+.options nav, .options nav a { display: flex; align-items: center; }
+.options nav { flex-wrap: wrap; gap: .25rem 1.25rem; }
+.options a { color: var(--accent); text-underline-offset: .2em; }
+.options nav a { min-height: 32px; font-weight: 600; }
+.options-main { display: grid; gap: 1.5rem; padding-block: clamp(1.5rem, 4vw, 3rem) 4rem; }
+.options :is(#general, #knives) { scroll-margin-block: 1rem; }
+.settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.settings-card, .catalog {
+  display: grid; min-width: 0; align-content: start; gap: 1rem;
+  padding: clamp(1rem, 2vw, 1.65rem); border: 1px solid var(--rule);
+  border-radius: 12px; background: var(--surface);
+}
+.release-card { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.release-card .update-banner { grid-column: 1 / -1; }
+.options button, .options input, .options select { font: inherit; color: inherit; }
+.options .button {
+  min-height: 38px; max-width: 100%; font-weight: 600; cursor: pointer;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.options .button--primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+.options .button--primary:hover:enabled { background: var(--accent-hover); }
+.options .button--ghost { background: transparent; border-color: transparent; color: var(--text-muted); }
+.options .button--ghost:hover:enabled { background: var(--surface-muted); color: var(--text); }
+.options .button--danger { color: var(--danger); border-color: var(--danger); }
+.options button:disabled { color: var(--text-muted); background: var(--surface-muted); border-color: var(--rule); cursor: default; }
+.options input:not([type="checkbox"]), .options select {
+  width: 100%; min-width: 0; min-height: 40px; padding: .55rem .7rem; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--surface);
+}
+.options input::placeholder { color: var(--text-muted); opacity: 1; }
+.options input[aria-invalid="true"] { border-color: var(--danger); }
+.options .input-action { display: flex; flex-wrap: wrap; align-items: start; gap: .5rem; }
+.options .input-action input { flex: 1 1 12rem; }
+.mode-choices { border-block: 1px solid var(--rule); padding-block: .35rem; }
+.mode-choices .checkbox { min-height: 38px; width: fit-content; }
+.host-list { list-style: none; padding: 0; }
+.host-list li {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+  border-top: 1px solid var(--rule); padding-block: .25rem;
+}
+.host-list span { font-weight: 600; }
+.empty-hosts, .catalog-empty { background: var(--bg); color: var(--text-muted); border-radius: 7px; padding: .75rem 1rem; }
+.notice, .confirmation { padding: .85rem 1rem; border-inline-start: 3px solid var(--warning); background: var(--bg); }
+.version-info { display: grid; gap: .3rem; }
+.version-info div { display: flex; flex-wrap: wrap; gap: .2rem .7rem; align-items: baseline; }
+.version-info dt { color: var(--text-muted); }
+.version-info dd { font-weight: 600; }
+.action-status { color: var(--success); }
+.action-status:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.catalog { gap: 1.25rem; }
+.catalog-heading, .catalog-tools {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .75rem 1.5rem;
+}
+.catalog-heading { align-items: center; }
+.catalog-heading h2 { font-size: 1.65rem; margin-bottom: .15rem; }
+.catalog-tools .field { flex: 1 1 15rem; max-width: 28rem; }
+.confirmation { display: grid; gap: .65rem; }
+.table-scroll { max-width: 100%; overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; }
+.table-scroll table { width: 100%; min-width: 54rem; border-collapse: collapse; }
+.table-scroll th, .table-scroll td { padding: .5rem .75rem; text-align: start; vertical-align: middle; }
+.table-scroll thead { background: var(--surface-muted); }
+.table-scroll thead th { color: var(--text-muted); font-size: .9rem; }
+.table-scroll tbody tr { border-top: 1px solid var(--rule); }
+.table-scroll tbody tr:focus-within { background: var(--bg); }
+.table-scroll tbody th { min-width: 10rem; }
+.table-scroll td:last-child { width: 1%; }
+.table-scroll .actions { flex-wrap: nowrap; }
+.table-scroll .button { min-height: 32px; }
+.catalog-empty { padding-block: 1.5rem; }
+.knife-dialog {
+  width: min(40rem, calc(100% - 1.5rem)); max-width: none; max-height: calc(100dvh - 1.5rem);
+  overflow: auto; overscroll-behavior: contain; margin: auto; padding: clamp(1rem, 3vw, 2rem);
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow);
+  border: 1px solid var(--border); border-radius: 12px;
+}
+.knife-dialog::backdrop { background: rgb(10 24 20 / 60%); }
+.knife-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1rem; }
+.knife-fields .field { align-self: end; }
+.dialog-actions { justify-content: flex-end; padding-top: 1rem; border-top: 1px solid var(--rule); }
+@media (max-width: 48rem) {
+  .settings-grid, .release-card { grid-template-columns: minmax(0, 1fr); }
+  .catalog-tools { align-items: start; }
+}
+@media (max-width: 32rem) {
+  .knife-fields { grid-template-columns: minmax(0, 1fr); }
+  .options-wrap { width: calc(100% - 1.5rem); }
+  .options-main { gap: 1rem; }
+}

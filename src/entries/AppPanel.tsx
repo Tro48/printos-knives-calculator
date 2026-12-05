@@ -1,0 +1,70 @@
+import type { ComponentChildren } from 'preact';
+import { useId, useState } from 'preact/hooks';
+import { CalculatorView, type CalculatorViewProps } from '../features/calculator/CalculatorView';
+import { KnifeSearchView } from '../features/knives/KnifeSearchView';
+import { UpdateBanner } from '../features/updater/UpdateBanner';
+import { runExtensionAction } from '../shared/extensionActions';
+import { useSyncedStorage } from '../shared/storage/useSyncedStorage';
+import type { PluginMode, PluginSettings } from '../shared/types/settings';
+import { Button } from '../shared/ui/Button';
+import { ErrorBoundary } from '../shared/ui/ErrorBoundary';
+import { Icon } from '../shared/ui/Icon';
+import { ModeTabs, MODE_LABELS } from '../shared/ui/ModeTabs';
+
+interface PanelProps extends Partial<CalculatorViewProps> {
+  headerTools?: ComponentChildren;
+  collapsed?: boolean;
+}
+
+const modes: PluginMode[] = ['knives', 'calculator'];
+
+function Panel({ snapshot = null, onReadFromJob, onApplyCopies, headerTools, collapsed }: PanelProps) {
+  const [settings] = useSyncedStorage<PluginSettings | null>('settings', null);
+  const [updateState] = useSyncedStorage('updateState');
+  const [choice, setChoice] = useState<PluginMode | null>(null);
+  const [settingsError, setSettingsError] = useState(false);
+  const id = useId();
+  const enabled = modes.filter((mode) => settings?.enabledModes[mode]);
+  const preferred = choice ?? settings?.defaultMode;
+  const active = preferred && enabled.includes(preferred) ? preferred : enabled[0];
+  const hasTabs = enabled.length > 1 && active !== undefined;
+  async function openSettings() {
+    setSettingsError(false);
+    try {
+      await runExtensionAction('openOptionsPage');
+    } catch {
+      setSettingsError(true);
+    }
+  }
+  return (
+    <section class="panel" lang="ru" aria-label="PrintOS Помощник">
+      <header class="panel-header">
+        <h1><span class="brand-mark" aria-hidden="true" />PrintOS Помощник</h1>
+        {!collapsed && <Button variant="ghost" class="icon-button" aria-label="Настройки" title="Настройки"
+          onClick={openSettings}><Icon name="settings" /></Button>}
+        {headerTools}
+      </header>
+      <div hidden={collapsed} class="panel-content">
+        {settingsError && <p class="error" role="alert">Не удалось открыть настройки. Повторите попытку.</p>}
+        <UpdateBanner updateState={updateState} />
+        {hasTabs && <ModeTabs modes={enabled} active={active} onChange={setChoice} idPrefix={id} />}
+        {enabled.map((mode) => (
+          <section key={mode} id={`${id}-panel-${mode}`} role={hasTabs ? 'tabpanel' : undefined}
+            tabIndex={hasTabs ? 0 : undefined}
+            aria-labelledby={hasTabs ? `${id}-tab-${mode}` : undefined}
+            aria-label={hasTabs ? undefined : MODE_LABELS[mode]} hidden={mode !== active}>
+            {mode === 'knives' ? <KnifeSearchView /> :
+              <CalculatorView snapshot={snapshot} onReadFromJob={onReadFromJob} onApplyCopies={onApplyCopies} />}
+          </section>
+        ))}
+        {!enabled.length && <p role="status">
+          {settings ? 'Включите нужный режим в настройках.' : 'Загружаем настройки…'}
+        </p>}
+      </div>
+    </section>
+  );
+}
+
+export function AppPanel(props: PanelProps) {
+  return <ErrorBoundary><Panel {...props} /></ErrorBoundary>;
+}
