@@ -24,12 +24,16 @@ Windows Registry Editor Version 5.00
 
 [HKEY_LOCAL_MACHINE\Software\Policies\Google\Chrome\ExtensionInstallSources]
 "1"="https://github.com/*"
+"2"="https://release-assets.githubusercontent.com/*"
+"3"="https://objects.githubusercontent.com/*"
 
 [HKEY_LOCAL_MACHINE\Software\Policies\Google\Chrome\ExtensionInstallAllowlist]
 "1"="dpkbjcpkckgjlkgpannfbnnekfgfhjhk"
 
 [HKEY_LOCAL_MACHINE\Software\Policies\Yandex\YandexBrowser\ExtensionInstallSources]
 "1"="https://github.com/*"
+"2"="https://release-assets.githubusercontent.com/*"
+"3"="https://objects.githubusercontent.com/*"
 
 [HKEY_LOCAL_MACHINE\Software\Policies\Yandex\YandexBrowser\ExtensionInstallAllowlist]
 "1"="dpkbjcpkckgjlkgpannfbnnekfgfhjhk"

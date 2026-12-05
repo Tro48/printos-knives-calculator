@@ -29,6 +29,8 @@
       <key>ExtensionInstallSources</key>
       <array>
         <string>https://github.com/*</string>
+        <string>https://release-assets.githubusercontent.com/*</string>
+        <string>https://objects.githubusercontent.com/*</string>
       </array>
       <key>ExtensionInstallAllowlist</key>
       <array>
@@ -49,6 +51,8 @@
       <key>ExtensionInstallSources</key>
       <array>
         <string>https://github.com/*</string>
+        <string>https://release-assets.githubusercontent.com/*</string>
+        <string>https://objects.githubusercontent.com/*</string>
       </array>
       <key>ExtensionInstallAllowlist</key>
       <array>
