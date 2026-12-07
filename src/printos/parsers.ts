@@ -38,6 +38,23 @@ export function parseMetersText(text: string | null | undefined): number | null 
   return match ? toFiniteNumber(match[0]) : null;
 }
 
+/** Parses a strict positive integer string, e.g. `"6"` -> `6`. */
+export function parsePositiveInteger(
+  text: string | null | undefined,
+): number | null {
+  if (typeof text !== 'string') {
+    return null;
+  }
+
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return null;
+  }
+
+  const value = Number.parseInt(trimmed, 10);
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
 /** Extracts rows from `"1 x 10"` / `"2 × 8"` -> `10` / `8`. */
 export function parseRowsPerCopy(
   text: string | null | undefined,

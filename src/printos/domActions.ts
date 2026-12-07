@@ -109,15 +109,20 @@ const NON_TEXT_INPUT_TYPES = new Set([
   'image',
 ]);
 
-function isEditableQuantityInput(
+export function isEditableTextInput(
   element: Element | null,
+  allowReadOnly = false,
 ): element is HTMLInputElement {
   if (!element || element.tagName !== 'INPUT') {
     return false;
   }
   const input = element as HTMLInputElement;
   const type = (input.type || 'text').toLowerCase();
-  if (input.disabled || input.readOnly || NON_TEXT_INPUT_TYPES.has(type)) {
+  if (
+    input.disabled ||
+    (!allowReadOnly && input.readOnly) ||
+    NON_TEXT_INPUT_TYPES.has(type)
+  ) {
     return false;
   }
   return input.style.display !== 'none' && input.closest('.yui-hidden') === null;
@@ -140,7 +145,7 @@ export function findEditableQuantityInput(
 
     for (const group of groups) {
       for (const candidate of group) {
-        if (isEditableQuantityInput(candidate)) {
+        if (isEditableTextInput(candidate)) {
           return candidate;
         }
       }

@@ -7,12 +7,15 @@ import { NumberField } from '../../shared/ui/NumberField';
 import { ApplyCopiesButton, type ApplyCopies } from './ApplyCopiesButton';
 import { calculateCopies } from './calculateCopies';
 import { JobSummaryBar } from './JobSummaryBar';
+import { computeRowBounds, type RowBounds } from './rowBounds';
+import { RowsEditor, type ApplyRows } from './RowsEditor';
 
 export interface CalculatorViewProps {
   snapshot: PrintOsJobSnapshot | null;
   onReadFromJob?: () => Promise<void>;
   readingImposition?: boolean;
   onApplyCopies?: ApplyCopies;
+  onApplyRows?: ApplyRows;
 }
 
 function positiveCount(raw: string) {
@@ -26,7 +29,7 @@ function countError(raw: string) {
 
 const meters = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 });
 
-function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCopies }: CalculatorViewProps) {
+function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCopies, onApplyRows }: CalculatorViewProps) {
   const [streams, setStreams] = useState('');
   const [labelsPerRow, setLabelsPerRow] = useState('');
   const [orderQuantity, setOrderQuantity] = useState('');
@@ -34,6 +37,15 @@ function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCop
   const [settings] = useSyncedStorage('settings');
   const finishingOptions = resolveFinishingOptions(settings);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const initialBoundsRef = useRef<RowBounds | null>(null);
+  if (
+    !initialBoundsRef.current &&
+    snapshot?.impositionLoaded &&
+    snapshot.rowsPerCopy !== null &&
+    snapshot.repeatLengthMm !== null
+  ) {
+    initialBoundsRef.current = computeRowBounds(snapshot.rowsPerCopy, snapshot.repeatLengthMm);
+  }
   const extra = extraMeters === '' ? 0 :
     /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(extraMeters) ? Number(extraMeters.replace(',', '.')) : NaN;
   const result = calculateCopies({
@@ -51,6 +63,14 @@ function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCop
     <div class="calc-layout">
       <div class="calc-entry">
         <JobSummaryBar snapshot={snapshot} onReadFromJob={onReadFromJob} readingImposition={readingImposition} />
+        {onApplyRows && snapshot?.impositionLoaded && snapshot.rowsPerCopy !== null && initialBoundsRef.current && (
+          <RowsEditor
+            rowsPerCopy={snapshot.rowsPerCopy}
+            bounds={initialBoundsRef.current}
+            onApplyRows={onApplyRows}
+            disabled={readingImposition}
+          />
+        )}
         <div class="calc-inputs">
           <NumberField label="Ручьи" value={streams} onChange={setStreams} error={countError(streams)} required />
           <NumberField label="В ряду" value={labelsPerRow} onChange={setLabelsPerRow} error={countError(labelsPerRow)} required />

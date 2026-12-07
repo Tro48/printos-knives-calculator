@@ -169,3 +169,69 @@ it('ships the graphite and slate-blue themes in the content stylesheet', () => {
   }
   expect(theme).not.toMatch(/#(?:006653|1d2d29|88e6c9)\b/i);
 });
+
+it('changes rows via AutoStepAndRepeat and LnP_Step.Rows while keeping the user on General_acc', async () => {
+  await import('../src/entries/content/main');
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  vi.stubGlobal('document', frame.contentDocument!);
+  document.body.innerHTML = `<div id="job_properties_view" style="display:block">
+    <div id="job_prob_title">Заказ_Rows.pdf</div>
+    <ul class="yui-nav">
+      <li class="selected"><a href="#"><div id="General_acc">Задание</div></a></li>
+      <li><a href="#"><div id="Imposition_acc">Шаг и оттиск</div></a></li>
+    </ul>
+    <div class="yui-content">
+      <div><div id="General_acc_container"><div id="QuantityBlock_body"><input id="Job.DefaultCopies" value="25"></div></div></div>
+      <div class="yui-hidden"><div id="Imposition_acc_container"></div></div>
+    </div></div>`;
+  const imp = document.getElementById('Imposition_acc_container')!;
+  let autoChecked = true;
+  let currentRows = '10';
+  let currentRepeat = '(↔) 304.4 x (↕) 963.08 мм';
+  const selectTab = (activeId: string) => {
+    for (const id of ['General_acc', 'Imposition_acc']) {
+      document.getElementById(id)!.closest('li')!.classList.toggle('selected', id === activeId);
+      document.getElementById(`${id}_container`)!.parentElement!.classList.toggle('yui-hidden', id !== activeId);
+    }
+  };
+  document.getElementById('General_acc')!.closest('a')!.addEventListener('click', (e) => {
+    e.preventDefault();
+    selectTab('General_acc');
+  });
+  document.getElementById('Imposition_acc')!.closest('a')!.addEventListener('click', (e) => {
+    e.preventDefault();
+    selectTab('Imposition_acc');
+    imp.innerHTML = `<div id="LnP_Layout.AutoStepAndRepeat_value_cp_checkBox" class="${autoChecked ? 'check_box_selected' : 'check_box_unselected'}" value="${autoChecked}"></div>` +
+      `<div id="LnP_Step.Columns_row_cp" class="${autoChecked ? 'disabled' : 'enabled'}"><div id="LnP_Step.Columns_value_cp">1 x ${currentRows}</div>` +
+      `<input id="LnP_Step.Rows" type="text" value="${currentRows}" ${autoChecked ? 'disabled' : ''} /></div>` +
+      `<div id="LnP_Preview.ActualRepeatArea.Width_value">${currentRepeat}</div>`;
+    const cb = document.getElementById('LnP_Layout.AutoStepAndRepeat_value_cp_checkBox')!;
+    const rowsEl = document.getElementById('LnP_Step.Rows') as HTMLInputElement;
+    cb.addEventListener('click', () => {
+      autoChecked = !autoChecked;
+      cb.setAttribute('value', String(autoChecked));
+      cb.className = autoChecked ? 'check_box_selected' : 'check_box_unselected';
+      document.getElementById('LnP_Step.Columns_row_cp')!.className = `condensed-property-container ${autoChecked ? 'disabled' : 'enabled'}`;
+      rowsEl.disabled = autoChecked;
+    });
+    rowsEl.addEventListener('change', () => {
+      currentRows = rowsEl.value;
+      currentRepeat = `(↔) 304.4 x (↕) ${(96.308 * Number(currentRows)).toFixed(2)} мм`;
+      document.getElementById('LnP_Step.Columns_value_cp')!.textContent = `1 x ${currentRows}`;
+      document.getElementById('LnP_Preview.ActualRepeatArea.Width_value')!.textContent = currentRepeat;
+    });
+  });
+
+  await setStorage('settings', { ...getDefaultValue('settings'), allowedHosts: [location.host], defaultMode: 'calculator' });
+  const root = document.getElementById('printos-helper-root')!.shadowRoot!;
+  const ui = within(root.querySelector<HTMLElement>('.widget')!);
+  await ui.findByText(/10 ряд\. · 963,08 мм/);
+
+  fireEvent.input(ui.getByLabelText('Ряды'), { target: { value: '6' } });
+  fireEvent.click(ui.getByRole('button', { name: 'Изменить ряды' }));
+  await ui.findByText(/6 ряд\. · 577,85 мм/);
+  expect(document.getElementById('General_acc')!.closest('li')!.classList.contains('selected')).toBe(true);
+  expect(autoChecked).toBe(false);
+  expect(ui.getByText(/Ряды: 6\./)).toBeTruthy();
+});

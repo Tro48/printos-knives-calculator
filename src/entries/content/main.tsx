@@ -1,9 +1,11 @@
 import { render } from 'preact';
+import type { RowBounds } from '../../features/calculator/rowBounds';
 import { isHostAllowed } from '../../printos/domainGuard';
 import { applyCopiesToGeneralTab, isJobPropertiesVisible, readGeneralTabSnapshot } from '../../printos/generalTabAdapter';
 import { readImpositionWithTabSwitch } from '../../printos/impositionTabAdapter';
 import { observePrintOsJob } from '../../printos/jobObserver';
 import { PRINTOS_IDS, byId } from '../../printos/selectors';
+import { applyRowsToImpositionTab } from '../../printos/stepRowsAdapter';
 import { getStorage, subscribeToStorage } from '../../shared/storage/storageClient';
 import theme from '../../shared/styles/theme.css?inline';
 import type { PrintOsJobSnapshot } from '../../shared/types/calculator';
@@ -35,11 +37,13 @@ function connectToPrintOs() {
   let generation = 0;
   let autoReadGeneration = -1;
   let inFlightRead: { session: number; promise: Promise<void> } | null = null;
+  let inFlightRows: { session: number; promise: Promise<unknown> } | null = null;
 
   function unmount() {
     generation++;
     autoReadGeneration = -1;
     inFlightRead = null;
+    inFlightRows = null;
     snapshot = null;
     jobName = null;
     if (!root) return;
@@ -77,18 +81,59 @@ function connectToPrintOs() {
     return entry.promise;
   }
 
+  async function applyRowsForSession(session: number, rows: number, bounds: RowBounds) {
+    if (inFlightRead && inFlightRead.session === session) {
+      await inFlightRead.promise.catch(() => {});
+    }
+    if (inFlightRows && inFlightRows.session === session) {
+      await inFlightRows.promise.catch(() => {});
+    }
+    if (!isSessionCurrent(session)) {
+      return { ok: false, reason: 'Задание изменилось. Проверьте параметры.' };
+    }
+    const entry = {
+      session,
+      promise: (async () => {
+        const result = await applyRowsToImpositionTab(document, rows, {
+          minRows: bounds.minRows,
+          maxRows: bounds.maxRows,
+          isCurrentJob: () => isSessionCurrent(session),
+        });
+        if (result.ok && result.snapshot && snapshot && isSessionCurrent(session)) {
+          snapshot = { ...snapshot, ...readGeneralTabSnapshot(document), ...result.snapshot };
+        }
+        return result;
+      })(),
+    };
+    inFlightRows = entry;
+    try {
+      return await entry.promise;
+    } finally {
+      if (inFlightRows === entry) inFlightRows = null;
+      if (session === generation && root?.host.isConnected && snapshot) show();
+    }
+  }
+
   function show() {
     if (!root || !snapshot) return;
     const session = generation;
     const isCurrent = () => isSessionCurrent(session);
     const read = () => readForSession(session);
-    const apply = (copies: number) => applyCopiesToGeneralTab(document, copies, undefined, isCurrent);
+    const apply = async (copies: number) => {
+      if (inFlightRows && inFlightRows.session === session) {
+        await inFlightRows.promise.catch(() => {});
+      }
+      if (!isCurrent()) return { ok: false, reason: 'Задание изменилось. Проверьте тираж.' };
+      return applyCopiesToGeneralTab(document, copies, undefined, isCurrent);
+    };
+    const applyRows = (rows: number, bounds: RowBounds) => applyRowsForSession(session, rows, bounds);
     render(<ErrorBoundary>
       <FloatingWidget
         snapshot={snapshot}
         onReadFromJob={read}
         readingImposition={inFlightRead?.session === session}
         onApplyCopies={apply}
+        onApplyRows={applyRows}
       />
     </ErrorBoundary>, root.mount);
   }
@@ -103,6 +148,8 @@ function connectToPrintOs() {
       generation++;
       jobName = next.jobName;
       snapshot = null;
+    } else if (inFlightRows?.session === generation) {
+      return;
     }
     // Returning to the general tab can remove the imposition fields from the DOM.
     snapshot = !next.impositionLoaded && snapshot?.impositionLoaded ? {

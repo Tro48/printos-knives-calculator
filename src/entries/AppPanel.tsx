@@ -19,7 +19,7 @@ interface PanelProps extends Partial<CalculatorViewProps> {
 
 const modes: PluginMode[] = ['knives', 'calculator'];
 
-function Panel({ snapshot = null, onReadFromJob, readingImposition, onApplyCopies, preferredMode, headerTools, collapsed }: PanelProps) {
+function Panel({ snapshot = null, onReadFromJob, readingImposition, onApplyCopies, onApplyRows, preferredMode, headerTools, collapsed }: PanelProps) {
   const [settings] = useSyncedStorage<PluginSettings | null>('settings', null);
   const [updateState] = useSyncedStorage('updateState');
   const [choice, setChoice] = useState<PluginMode | null>(null);
@@ -57,7 +57,7 @@ function Panel({ snapshot = null, onReadFromJob, readingImposition, onApplyCopie
             aria-labelledby={hasTabs ? `${id}-tab-${mode}` : undefined}
             aria-label={hasTabs ? undefined : MODE_LABELS[mode]} hidden={mode !== active}>
             {mode === 'knives' ? <KnifeSearchView /> :
-              <CalculatorView snapshot={snapshot} onReadFromJob={onReadFromJob} readingImposition={readingImposition} onApplyCopies={onApplyCopies} />}
+              <CalculatorView snapshot={snapshot} onReadFromJob={onReadFromJob} readingImposition={readingImposition} onApplyCopies={onApplyCopies} onApplyRows={onApplyRows} />}
           </section>
         ))}
         {!enabled.length && <p role="status">

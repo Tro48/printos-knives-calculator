@@ -41,8 +41,14 @@ export const PRINTOS_IDS = {
   totalLengthStringValue: 'LnP_Job.TotalLength_stringValue',
 
   // Imposition tab values.
+  autoStepAndRepeatRow: 'LnP_Layout.AutoStepAndRepeat_row_cp',
+  autoStepAndRepeatValue: 'LnP_Layout.AutoStepAndRepeat_value_cp',
+  autoStepAndRepeatCheckbox: 'LnP_Layout.AutoStepAndRepeat_value_cp_checkBox',
+  stepColumnsRow: 'LnP_Step.Columns_row_cp',
   stepColumnsValue: 'LnP_Step.Columns_value_cp',
+  stepRowsInput: 'LnP_Step.Rows',
   actualRepeatAreaWidthValue: 'LnP_Preview.ActualRepeatArea.Width_value',
+  popupsDiv: 'popups_div',
 
   // Finish tab rows and values (sampled in cuts.txt).
   finishLeadInSheetsRow: 'Finishing.LeadInSheets_row_cp',

@@ -209,6 +209,19 @@ body.popup #app {
   85%, 100% { transform: translateX(var(--job-scroll, 0px)); }
 }
 .job-metrics, .job-hint { color: var(--text-muted); font-size: 12px; }
+.rows-editor {
+  display: grid; gap: 3px; padding: 5px 7px; border: 1px solid var(--rule);
+  border-radius: 7px; background: var(--bg);
+}
+.rows-editor__main { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 7px; }
+.rows-editor__label { font-size: 12px; font-weight: 650; }
+.rows-editor__controls { display: inline-flex; align-items: center; gap: 3px; }
+.panel .rows-editor__controls .icon-button { min-width: 26px; min-height: 26px; height: 26px; padding: 2px; }
+.panel .rows-editor__controls input {
+  width: 44px; min-width: 40px; min-height: 26px; height: 26px; padding: 2px 4px; text-align: center;
+}
+.rows-editor__range { margin-inline-start: auto; font-size: 11px; }
+.rows-editor__msg { font-size: 12px; }
 .finishing { display: flex; flex-wrap: wrap; align-items: start; gap: 0 9px; }
 .checkbox { display: flex; align-items: center; gap: 5px; padding: 2px 0; min-height: 24px; cursor: pointer; }
 .finishing .checkbox { min-width: 0; max-width: 100%; font-size: 13px; }
