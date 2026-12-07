@@ -47,11 +47,13 @@ function isImpositionLoaded(snapshot: ImpositionSnapshot): boolean {
 function waitForImpositionSnapshot(
   doc: Document,
   timeoutMs: number,
+  onRetryTab?: () => void,
 ): Promise<ImpositionSnapshot> {
   return new Promise((resolve) => {
     let settled = false;
     let observer: MutationObserver | null = null;
     let pollId: ReturnType<typeof setInterval> | null = null;
+    let retryId: ReturnType<typeof setTimeout> | null = null;
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     const cleanup = (): void => {
@@ -60,6 +62,10 @@ function waitForImpositionSnapshot(
       if (pollId !== null) {
         clearInterval(pollId);
         pollId = null;
+      }
+      if (retryId !== null) {
+        clearTimeout(retryId);
+        retryId = null;
       }
       if (timeoutId !== null) {
         clearTimeout(timeoutId);
@@ -105,6 +111,13 @@ function waitForImpositionSnapshot(
     }
 
     pollId = setInterval(check, 50);
+    if (onRetryTab && timeoutMs >= 300) {
+      retryId = setTimeout(() => {
+        if (!settled) {
+          onRetryTab();
+        }
+      }, 250);
+    }
     timeoutId = setTimeout(() => finish(readImpositionSnapshot(doc)), timeoutMs);
     check();
   });
@@ -112,7 +125,7 @@ function waitForImpositionSnapshot(
 
 export async function readImpositionWithTabSwitch(
   doc: Document,
-  timeoutMs = 2500,
+  timeoutMs = 5000,
 ): Promise<ImpositionSnapshot> {
   let originalTab: MainTabId | null = null;
 
@@ -125,8 +138,12 @@ export async function readImpositionWithTabSwitch(
     originalTab = getActiveMainTabId(doc);
     activateMainTab(doc, 'Imposition_acc');
 
-    const waitMs = Number.isFinite(timeoutMs) ? Math.max(0, timeoutMs) : 2500;
-    return await waitForImpositionSnapshot(doc, waitMs);
+    const waitMs = Number.isFinite(timeoutMs) ? Math.max(0, timeoutMs) : 5000;
+    return await waitForImpositionSnapshot(doc, waitMs, () => {
+      if (getActiveMainTabId(doc) !== 'Imposition_acc') {
+        activateMainTab(doc, 'Imposition_acc');
+      }
+    });
   } catch {
     return readImpositionSnapshot(doc);
   } finally {

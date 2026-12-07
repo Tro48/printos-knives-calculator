@@ -11,6 +11,7 @@ import { JobSummaryBar } from './JobSummaryBar';
 export interface CalculatorViewProps {
   snapshot: PrintOsJobSnapshot | null;
   onReadFromJob?: () => Promise<void>;
+  readingImposition?: boolean;
   onApplyCopies?: ApplyCopies;
 }
 
@@ -25,7 +26,7 @@ function countError(raw: string) {
 
 const meters = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 });
 
-function CalculatorForm({ snapshot, onReadFromJob, onApplyCopies }: CalculatorViewProps) {
+function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCopies }: CalculatorViewProps) {
   const [streams, setStreams] = useState('');
   const [labelsPerRow, setLabelsPerRow] = useState('');
   const [orderQuantity, setOrderQuantity] = useState('');
@@ -49,7 +50,7 @@ function CalculatorForm({ snapshot, onReadFromJob, onApplyCopies }: CalculatorVi
   return (
     <div class="calc-layout">
       <div class="calc-entry">
-        <JobSummaryBar snapshot={snapshot} onReadFromJob={onReadFromJob} />
+        <JobSummaryBar snapshot={snapshot} onReadFromJob={onReadFromJob} readingImposition={readingImposition} />
         <div class="calc-inputs">
           <NumberField label="Ручьи" value={streams} onChange={setStreams} error={countError(streams)} required />
           <NumberField label="В ряду" value={labelsPerRow} onChange={setLabelsPerRow} error={countError(labelsPerRow)} required />
