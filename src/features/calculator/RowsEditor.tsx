@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'preact/hooks';
 import { Button } from '../../shared/ui/Button';
-import { Checkbox } from '../../shared/ui/Checkbox';
 import { Icon } from '../../shared/ui/Icon';
+import { sanitizeNumericInput } from '../../shared/ui/NumberField';
 import { recalculateCopiesForRows } from './calculateCopies';
 import {
   estimateRepeatLengthMm,
@@ -44,7 +44,6 @@ export function RowsEditor({
   const inputId = useId();
   const noteId = `${inputId}-note`;
   const [draft, setDraft] = useState(() => String(rowsPerCopy));
-  const [recalculate, setRecalculate] = useState(true);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<RowsFeedback | null>(null);
 
@@ -59,11 +58,11 @@ export function RowsEditor({
   const canDecrease = !busy && !disabled && !outOfRange && baseValue > bounds.minRows;
   const canIncrease = !busy && !disabled && !outOfRange && baseValue < bounds.maxRows;
   const canApply = !busy && !disabled && !outOfRange && parsed !== null && parsed !== rowsPerCopy;
-  const showRecalculate = Boolean(
+  const canRecalculate = Boolean(
     canRecalculateCopies && baselineCopies && baselineCopies.copies >= 1,
   );
   const previewCopies =
-    showRecalculate && parsed !== null && parsed !== rowsPerCopy && baselineCopies
+    canRecalculate && parsed !== null && parsed !== rowsPerCopy && baselineCopies
       ? recalculateCopiesForRows(baselineCopies.copies, baselineCopies.rows, parsed)
       : null;
 
@@ -75,7 +74,7 @@ export function RowsEditor({
 
   async function apply() {
     if (!canApply || parsed === null) return;
-    const targetCopies = recalculate && previewCopies !== null ? previewCopies : undefined;
+    const targetCopies = previewCopies !== null ? previewCopies : undefined;
     setBusy(true);
     setFeedback(null);
     try {
@@ -102,7 +101,7 @@ export function RowsEditor({
   }
 
   const copiesHint =
-    recalculate && previewCopies !== null
+    previewCopies !== null
       ? ` · ≈ ${previewCopies.toLocaleString('ru-RU')} коп.`
       : '';
   const rangeHint = outOfRange
@@ -123,8 +122,13 @@ export function RowsEditor({
             aria-invalid={error ? 'true' : undefined} title={error}
             aria-describedby={noteId}
             onInput={(event) => {
-              setDraft(event.currentTarget.value);
-              setFeedback(null);
+              const field = event.currentTarget;
+              const next = sanitizeNumericInput(field.value);
+              if (field.value !== next) field.value = next;
+              if (next !== draft) {
+                setDraft(next);
+                setFeedback(null);
+              }
             }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
@@ -139,16 +143,34 @@ export function RowsEditor({
             <Icon name="check" />
           </Button>
         </div>
-        <small class="muted rows-editor__range" id={noteId}>{rangeHint}</small>
+        <small class="muted rows-editor__range" id={noteId} title={rangeHint}>{rangeHint}</small>
       </div>
-      {showRecalculate && (
-        <Checkbox label="Пересчитать копии" checked={recalculate} onChange={setRecalculate} />
-      )}
       {error && <p class="error rows-editor__msg" role="alert">{error}</p>}
       {!error && current?.failure && <p class="error rows-editor__msg" role="alert">{current.failure}</p>}
       <p role="status" class="feedback rows-editor__msg">
         {busy ? 'Обновляем ряды в PrintOS…' : current?.message}
       </p>
+    </div>
+  );
+}
+
+/** Fixed-height skeleton placeholder while imposition bounds are loading. */
+export function RowsEditorSkeleton({ loading }: { loading?: boolean }) {
+  return (
+    <div
+      class={`rows-editor rows-editor--skeleton${loading ? ' rows-editor--loading' : ''}`}
+      aria-hidden="true"
+    >
+      <div class="rows-editor__main">
+        <span class="rows-editor__label muted">Ряды</span>
+        <div class="rows-editor__controls">
+          <span class="skeleton-box skeleton-btn" />
+          <span class="skeleton-box skeleton-input" />
+          <span class="skeleton-box skeleton-btn" />
+          <span class="skeleton-box skeleton-btn" />
+        </div>
+        <span class="skeleton-box skeleton-range" />
+      </div>
     </div>
   );
 }
