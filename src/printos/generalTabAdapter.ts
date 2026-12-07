@@ -164,6 +164,10 @@ export function readGeneralTabSnapshot(
   };
 }
 
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function applyCopiesToGeneralTab(
   doc: Document,
   copies: number,
@@ -184,6 +188,7 @@ export async function applyCopiesToGeneralTab(
     }
 
     let input = findEditableQuantityInput(doc);
+    const wasAlreadyOpen = Boolean(input);
     const waitMs = Number.isFinite(timeoutMs) ? Math.max(0, timeoutMs) : 1500;
 
     if (!input) {
@@ -230,9 +235,25 @@ export async function applyCopiesToGeneralTab(
       };
     }
 
+    if (!wasAlreadyOpen && waitMs >= 50) {
+      // Allow PrintOS's post-click initialization (e.g. setting initial value) to settle.
+      await delay(60);
+      input = findEditableQuantityInput(doc) ?? input;
+    }
+
     if (!isCurrentJob()) return { ok: false, reason: 'Задание изменилось. Проверьте тираж.' };
-    setNativeInputValue(doc, input, String(copies));
+    const value = String(copies);
+    setNativeInputValue(doc, input, value);
     dispatchInputEvents(doc, input);
+
+    if (!wasAlreadyOpen && waitMs >= 100) {
+      await delay(80);
+      const latestInput = findEditableQuantityInput(doc) ?? input;
+      if (isCurrentJob() && latestInput.isConnected && latestInput.value !== value) {
+        setNativeInputValue(doc, latestInput, value);
+        dispatchInputEvents(doc, latestInput);
+      }
+    }
 
     return { ok: true };
   } catch (error) {

@@ -96,7 +96,7 @@ describe('impositionTabAdapter PrintOS tab activation and restore', () => {
 });
 
 describe('applyCopiesToGeneralTab with Job.DefaultCopies', () => {
-  it('targets #Job.DefaultCopies instead of preceding radio inputs and sends keyCode 13', async () => {
+  it('targets #Job.DefaultCopies instead of preceding radio inputs, skips Enter submit, and resists post-open reset', async () => {
     const doc = createFrameDocument();
     buildPrintOsTabs(doc, 'General_acc');
     doc.getElementById('General_acc_container')!.innerHTML = `
@@ -107,7 +107,7 @@ describe('applyCopiesToGeneralTab with Job.DefaultCopies', () => {
           </div>
         </div>
       </div>`;
-    let keyCodeSeen = 0;
+    let enterDispatched = false;
     doc.getElementById('LnP_Job.IsPrintByLength_row_cp')!.addEventListener('click', () => {
       const body = doc.getElementById('QuantityBlock_body')!;
       if (doc.getElementById('Job.DefaultCopies')) return;
@@ -117,14 +117,27 @@ describe('applyCopiesToGeneralTab with Job.DefaultCopies', () => {
         <input type="radio" name="qtyMode" value="length" />
         <input id="LnP_Job.TotalLength" type="text" value="25" disabled />
       `);
-      doc.getElementById('Job.DefaultCopies')!.addEventListener('keydown', (e) => {
-        keyCodeSeen = (e as KeyboardEvent).keyCode;
+      const input = doc.getElementById('Job.DefaultCopies') as HTMLInputElement;
+      input.addEventListener('keydown', (e) => {
+        if ((e as KeyboardEvent).key === 'Enter' || (e as KeyboardEvent).keyCode === 13) {
+          enterDispatched = true;
+        }
       });
+      // Simulate PrintOS initializing the newly opened input asynchronously.
+      setTimeout(() => {
+        input.value = '25';
+        input.focus();
+      }, 20);
     });
 
     await expect(applyCopiesToGeneralTab(doc, 160, 500)).resolves.toEqual({ ok: true });
     expect((doc.getElementById('Job.DefaultCopies') as HTMLInputElement).value).toBe('160');
-    expect(keyCodeSeen).toBe(13);
+    expect(enterDispatched).toBe(false);
+
+    // Repeating the click when input is already open also updates without Enter submit.
+    await expect(applyCopiesToGeneralTab(doc, 200, 500)).resolves.toEqual({ ok: true });
+    expect((doc.getElementById('Job.DefaultCopies') as HTMLInputElement).value).toBe('200');
+    expect(enterDispatched).toBe(false);
   });
 
   it('waits for disabled #Job.DefaultCopies in #popups_div to become enabled', async () => {

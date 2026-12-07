@@ -153,7 +153,7 @@ describe('calculateCopies: finishing options', () => {
     expect(result.finishingSCOMeters).toBe(100);
     expect(result.extraMeters).toBe(15);
     expect(result.totalMeters).toBeCloseTo(253.5232, 10);
-    expect(result.copiesResult).toBe(264);
+    expect(result.copiesResult).toBe(270);
   });
 });
 
@@ -255,6 +255,13 @@ describe('calculateCopies: invalid inputs', () => {
     const result = calculate(withInput({ extraMeters: 0 }));
 
     expect(result.extraMeters).toBe(0);
-    expect(result.copiesResult).toBe(144);
+    expect(result.copiesResult).toBe(150);
+  });
+
+  it('rounds copies up to the nearest ten', () => {
+    expect(calculate(singleLabelInput(100)).copiesResult).toBe(110);
+    expect(calculate(singleLabelInput(101)).copiesResult).toBe(120);
+    expect(calculate(singleLabelInput(109)).copiesResult).toBe(120);
+    expect(calculate(singleLabelInput(110)).copiesResult).toBe(130);
   });
 });
