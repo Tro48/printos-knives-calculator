@@ -5,15 +5,16 @@ import { Button } from '../../shared/ui/Button';
 interface JobSummaryProps {
   snapshot: PrintOsJobSnapshot | null;
   onReadFromJob?: () => Promise<void>;
+  readingImposition?: boolean;
 }
 
-export function JobSummaryBar({ snapshot, onReadFromJob }: JobSummaryProps) {
+export function JobSummaryBar({ snapshot, onReadFromJob, readingImposition }: JobSummaryProps) {
   const [state, setState] = useState<'idle' | 'reading' | 'done' | 'failed'>('idle');
   const [overflow, setOverflow] = useState(0);
   const wrapRef = useRef<HTMLSpanElement>(null);
   const textRef = useRef<HTMLElement>(null);
   const jobName = snapshot?.jobName ?? 'Имя задания недоступно';
-  const reading = state === 'reading';
+  const reading = state === 'reading' || Boolean(readingImposition);
   useLayoutEffect(() => {
     const wrapEl = wrapRef.current;
     const textEl = textRef.current;

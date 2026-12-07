@@ -3,6 +3,7 @@ import { isHostAllowed } from '../../printos/domainGuard';
 import { applyCopiesToGeneralTab, isJobPropertiesVisible, readGeneralTabSnapshot } from '../../printos/generalTabAdapter';
 import { readImpositionWithTabSwitch } from '../../printos/impositionTabAdapter';
 import { observePrintOsJob } from '../../printos/jobObserver';
+import { PRINTOS_IDS, byId } from '../../printos/selectors';
 import { getStorage, subscribeToStorage } from '../../shared/storage/storageClient';
 import theme from '../../shared/styles/theme.css?inline';
 import type { PrintOsJobSnapshot } from '../../shared/types/calculator';
@@ -32,9 +33,13 @@ function connectToPrintOs() {
   let snapshot: PrintOsJobSnapshot | null = null;
   let jobName: string | null = null;
   let generation = 0;
+  let autoReadGeneration = -1;
+  let inFlightRead: { session: number; promise: Promise<void> } | null = null;
 
   function unmount() {
     generation++;
+    autoReadGeneration = -1;
+    inFlightRead = null;
     snapshot = null;
     jobName = null;
     if (!root) return;
@@ -46,21 +51,45 @@ function connectToPrintOs() {
     }
   }
 
+  function isSessionCurrent(session: number) {
+    return session === generation && Boolean(root?.host.isConnected) &&
+      isJobPropertiesVisible(document) && readGeneralTabSnapshot(document).jobName === jobName;
+  }
+
+  function readForSession(session: number): Promise<void> {
+    if (inFlightRead && inFlightRead.session === session) return inFlightRead.promise;
+    if (!isSessionCurrent(session)) return Promise.reject(new Error('Задание изменилось.'));
+    const entry = { session, promise: Promise.resolve() };
+    entry.promise = (async () => {
+      try {
+        const imposition = await readImpositionWithTabSwitch(document);
+        if (!snapshot || !isSessionCurrent(session) || !imposition.impositionLoaded) {
+          throw new Error('Данные оттиска недоступны.');
+        }
+        snapshot = { ...snapshot, ...imposition };
+      } finally {
+        if (inFlightRead === entry) inFlightRead = null;
+        if (session === generation && root?.host.isConnected && snapshot) show();
+      }
+    })();
+    inFlightRead = entry;
+    show();
+    return entry.promise;
+  }
+
   function show() {
     if (!root || !snapshot) return;
     const session = generation;
-    const isCurrent = () => session === generation && Boolean(root?.host.isConnected) &&
-      isJobPropertiesVisible(document) && readGeneralTabSnapshot(document).jobName === jobName;
-    async function read() {
-      if (!isCurrent()) throw new Error('Задание изменилось.');
-      const imposition = await readImpositionWithTabSwitch(document);
-      if (!snapshot || !isCurrent() || !imposition.impositionLoaded) throw new Error('Данные оттиска недоступны.');
-      snapshot = { ...snapshot, ...imposition };
-      show();
-    }
+    const isCurrent = () => isSessionCurrent(session);
+    const read = () => readForSession(session);
     const apply = (copies: number) => applyCopiesToGeneralTab(document, copies, undefined, isCurrent);
     render(<ErrorBoundary>
-      <FloatingWidget snapshot={snapshot} onReadFromJob={read} onApplyCopies={apply} />
+      <FloatingWidget
+        snapshot={snapshot}
+        onReadFromJob={read}
+        readingImposition={inFlightRead?.session === session}
+        onApplyCopies={apply}
+      />
     </ErrorBoundary>, root.mount);
   }
 
@@ -81,6 +110,11 @@ function connectToPrintOs() {
     } : next;
     root ??= mountHost();
     show();
+    if (!snapshot.impositionLoaded && snapshot.jobName !== null &&
+      autoReadGeneration !== generation && byId(document, PRINTOS_IDS.impositionAcc) !== null) {
+      autoReadGeneration = generation;
+      void readForSession(generation).catch(() => { /* Manual retry stays available in the UI. */ });
+    }
   });
   return () => { stop(); unmount(); };
 }

@@ -4,20 +4,25 @@ import {
   dispatchPointerSequence,
   findEditableQuantityInput,
   setNativeInputValue,
+  triggerNativeClick,
   waitForQuantityInput,
 } from './domActions';
 import { parseCopiesText, parseMetersText } from './parsers';
 import { PRINTOS_IDS, byId } from './selectors';
 
-export type MainTabId = 'General_acc' | 'Imposition_acc' | 'Finish_acc';
-
-const MAIN_TABS: readonly MainTabId[] = [
+const KNOWN_MAIN_TABS = [
   'General_acc',
+  'Prepress_acc',
+  'Color_acc',
   'Imposition_acc',
+  'Print_acc',
   'Finish_acc',
-];
+  'Log_acc',
+] as const;
 
-const TAB_CONTAINER_IDS: Record<MainTabId, string> = {
+export type MainTabId = (typeof KNOWN_MAIN_TABS)[number] | (string & {});
+
+const TAB_CONTAINER_IDS: Record<string, string> = {
   General_acc: PRINTOS_IDS.generalContainer,
   Imposition_acc: PRINTOS_IDS.impositionContainer,
   Finish_acc: PRINTOS_IDS.finishContainer,
@@ -66,18 +71,31 @@ export function isJobPropertiesVisible(doc: Document): boolean {
   }
 }
 
+function getTabContainer(doc: Document, tabId: MainTabId): HTMLElement | null {
+  return byId(doc, TAB_CONTAINER_IDS[tabId] ?? `${tabId}_container`);
+}
+
+function isMainTabSelected(doc: Document, tabId: MainTabId): boolean {
+  return byId(doc, tabId)?.closest('li')?.classList.contains('selected') ?? false;
+}
+
 export function getActiveMainTabId(doc: Document): MainTabId | null {
   try {
-    for (const tabId of MAIN_TABS) {
-      const tab = byId(doc, tabId);
-      const listItem = tab?.closest('li');
-      if (listItem?.classList.contains('selected')) {
+    for (const tabId of KNOWN_MAIN_TABS) {
+      if (isMainTabSelected(doc, tabId)) {
         return tabId;
       }
     }
 
-    for (const tabId of MAIN_TABS) {
-      const container = byId(doc, TAB_CONTAINER_IDS[tabId]);
+    const selected = byId(doc, PRINTOS_IDS.jobPropertiesView)?.querySelector<HTMLElement>(
+      '.yui-nav li.selected [id$="_acc"]',
+    );
+    if (selected?.id) {
+      return selected.id;
+    }
+
+    for (const tabId of KNOWN_MAIN_TABS) {
+      const container = getTabContainer(doc, tabId);
       if (container && !isHiddenByYui(container)) {
         return tabId;
       }
@@ -96,7 +114,29 @@ export function activateMainTab(doc: Document, tabId: MainTabId): boolean {
       return false;
     }
 
-    return dispatchPointerSequence(doc, button);
+    const container = getTabContainer(doc, tabId);
+    const wasHidden = container !== null && isHiddenByYui(container);
+    const isActivated = (): boolean =>
+      isMainTabSelected(doc, tabId) ||
+      (wasHidden && container !== null && !isHiddenByYui(container));
+
+    const dispatched = dispatchPointerSequence(doc, button);
+    if (isActivated()) {
+      return true;
+    }
+
+    const anchor = button.closest('a');
+    if (anchor) {
+      dispatchPointerSequence(doc, anchor);
+      if (isActivated()) {
+        return true;
+      }
+      triggerNativeClick(doc, anchor);
+      return dispatched || isActivated();
+    }
+
+    triggerNativeClick(doc, button);
+    return dispatched || isActivated();
   } catch {
     return false;
   }
@@ -144,29 +184,42 @@ export async function applyCopiesToGeneralTab(
     }
 
     let input = findEditableQuantityInput(doc);
+    const waitMs = Number.isFinite(timeoutMs) ? Math.max(0, timeoutMs) : 1500;
 
     if (!input) {
-      const triggers = [
+      const triggerIds = [
         PRINTOS_IDS.defaultCopiesStringValue,
         PRINTOS_IDS.isPrintByLengthValue,
         PRINTOS_IDS.isPrintByLengthRow,
       ];
+      const primaryTrigger = triggerIds
+        .map((id) => byId(doc, id))
+        .find((el): el is HTMLElement => el !== null);
 
-      for (const triggerId of triggers) {
-        const trigger = byId(doc, triggerId);
-        if (trigger) {
-          dispatchPointerSequence(doc, trigger);
-        }
-
+      if (primaryTrigger) {
+        dispatchPointerSequence(doc, primaryTrigger);
         input = findEditableQuantityInput(doc);
-        if (input) {
-          break;
+        if (!input && waitMs > 0) {
+          input = await waitForQuantityInput(doc, Math.min(waitMs, 250));
         }
+        if (!input) {
+          triggerNativeClick(doc, primaryTrigger);
+          input = findEditableQuantityInput(doc);
+        }
+      }
+
+      for (const triggerId of triggerIds) {
+        if (input) break;
+        const trigger = byId(doc, triggerId);
+        if (!trigger || trigger === primaryTrigger || (primaryTrigger && trigger.contains(primaryTrigger))) {
+          continue;
+        }
+        dispatchPointerSequence(doc, trigger);
+        input = findEditableQuantityInput(doc);
       }
     }
 
-    if (!input) {
-      const waitMs = Number.isFinite(timeoutMs) ? Math.max(0, timeoutMs) : 1500;
+    if (!input && waitMs > 0) {
       input = await waitForQuantityInput(doc, waitMs);
     }
 

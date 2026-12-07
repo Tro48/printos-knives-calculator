@@ -1,5 +1,28 @@
 import { PRINTOS_IDS, byId } from './selectors';
 
+function withHashClickGuard(
+  doc: Document,
+  target: HTMLElement,
+  run: () => void,
+): void {
+  const anchor = target.closest('a');
+  const shouldGuard = anchor?.getAttribute('href') === '#';
+  const preventHashJump = (event: Event): void => {
+    event.preventDefault();
+  };
+
+  if (shouldGuard) {
+    doc.documentElement?.addEventListener('click', preventHashJump);
+  }
+  try {
+    run();
+  } finally {
+    if (shouldGuard) {
+      doc.documentElement?.removeEventListener('click', preventHashJump);
+    }
+  }
+}
+
 export function dispatchPointerSequence(
   doc: Document,
   target: HTMLElement,
@@ -12,20 +35,92 @@ export function dispatchPointerSequence(
       return false;
     }
 
-    for (const type of ['mousedown', 'mouseup', 'click'] as const) {
+    const PointerEventCtor =
+      doc.defaultView?.PointerEvent ??
+      (typeof PointerEvent !== 'undefined' ? PointerEvent : null);
+    const view = doc.defaultView ?? null;
+
+    const dispatchPointer = (type: 'pointerdown' | 'pointerup'): void => {
+      if (!PointerEventCtor) return;
+      target.dispatchEvent(
+        new PointerEventCtor(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          view,
+          button: 0,
+          buttons: type === 'pointerdown' ? 1 : 0,
+          pointerId: 1,
+          pointerType: 'mouse',
+          isPrimary: true,
+        }),
+      );
+    };
+
+    const dispatchMouse = (type: 'mousedown' | 'mouseup' | 'click'): void => {
       target.dispatchEvent(
         new MouseEventCtor(type, {
           bubbles: true,
           cancelable: true,
-          view: doc.defaultView ?? null,
+          composed: true,
+          view,
           button: 0,
+          buttons: type === 'mousedown' ? 1 : 0,
+          detail: 1,
         }),
       );
-    }
+    };
+
+    withHashClickGuard(doc, target, () => {
+      dispatchPointer('pointerdown');
+      dispatchMouse('mousedown');
+      dispatchPointer('pointerup');
+      dispatchMouse('mouseup');
+      dispatchMouse('click');
+    });
     return true;
   } catch {
     return false;
   }
+}
+
+export function triggerNativeClick(
+  doc: Document,
+  target: HTMLElement,
+): boolean {
+  try {
+    withHashClickGuard(doc, target, () => {
+      target.click();
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const NON_TEXT_INPUT_TYPES = new Set([
+  'hidden',
+  'radio',
+  'checkbox',
+  'button',
+  'submit',
+  'reset',
+  'file',
+  'image',
+]);
+
+function isEditableQuantityInput(
+  element: Element | null,
+): element is HTMLInputElement {
+  if (!element || element.tagName !== 'INPUT') {
+    return false;
+  }
+  const input = element as HTMLInputElement;
+  const type = (input.type || 'text').toLowerCase();
+  if (input.disabled || input.readOnly || NON_TEXT_INPUT_TYPES.has(type)) {
+    return false;
+  }
+  return input.style.display !== 'none' && input.closest('.yui-hidden') === null;
 }
 
 export function findEditableQuantityInput(
@@ -35,23 +130,19 @@ export function findEditableQuantityInput(
     const quantityBody = byId(doc, PRINTOS_IDS.quantityBlockBody);
     const byLengthValue = byId(doc, PRINTOS_IDS.isPrintByLengthValue);
 
-    const candidates: Array<HTMLInputElement | null> = [
-      quantityBody?.querySelector<HTMLInputElement>('input:not([disabled])') ??
-        null,
-      byLengthValue?.querySelector<HTMLInputElement>(
-        'input:not([disabled])',
-      ) ?? null,
-      doc.querySelector<HTMLInputElement>(
-        '[id*="DefaultCopies"] input:not([disabled])',
-      ),
-      doc.querySelector<HTMLInputElement>(
-        'input[id*="DefaultCopies"]:not([disabled])',
-      ),
+    const groups: Array<Iterable<Element> | Array<Element | null>> = [
+      [byId(doc, PRINTOS_IDS.defaultCopiesInput)],
+      doc.querySelectorAll('input[id*="DefaultCopies"]'),
+      doc.querySelectorAll('[id*="DefaultCopies"] input'),
+      byLengthValue?.querySelectorAll('input') ?? [],
+      quantityBody?.querySelectorAll('input') ?? [],
     ];
 
-    for (const candidate of candidates) {
-      if (candidate && !candidate.disabled) {
-        return candidate;
+    for (const group of groups) {
+      for (const candidate of group) {
+        if (isEditableQuantityInput(candidate)) {
+          return candidate;
+        }
       }
     }
   } catch {
@@ -104,7 +195,7 @@ export function waitForQuantityInput(
       const ObserverCtor =
         doc.defaultView?.MutationObserver ??
         (typeof MutationObserver !== 'undefined' ? MutationObserver : null);
-      const target = byId(doc, PRINTOS_IDS.quantityBlockBody) ?? doc.body;
+      const target = doc.body ?? byId(doc, PRINTOS_IDS.quantityBlockBody);
 
       if (ObserverCtor && target) {
         observer = new ObserverCtor(check);
@@ -161,6 +252,12 @@ export function dispatchInputEvents(
     doc.defaultView?.FocusEvent ??
     (typeof FocusEvent !== 'undefined' ? FocusEvent : null);
 
+  try {
+    input.focus();
+  } catch {
+    // Focus is best-effort in detached or synthetic documents.
+  }
+
   if (EventCtor) {
     input.dispatchEvent(new EventCtor('input', { bubbles: true }));
     input.dispatchEvent(new EventCtor('change', { bubbles: true }));
@@ -171,6 +268,8 @@ export function dispatchInputEvents(
       new KeyboardEventCtor('keydown', {
         key: 'Enter',
         code: 'Enter',
+        keyCode: 13,
+        which: 13,
         bubbles: true,
         cancelable: true,
       }),

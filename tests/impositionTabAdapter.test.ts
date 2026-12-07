@@ -1,0 +1,153 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { applyCopiesToGeneralTab, getActiveMainTabId } from '../src/printos/generalTabAdapter';
+import { readImpositionWithTabSwitch } from '../src/printos/impositionTabAdapter';
+
+function createFrameDocument(): Document {
+  const frame = document.createElement('iframe');
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument;
+  if (!doc) throw new Error('iframe document is unavailable');
+  doc.documentElement.innerHTML = '<head></head><body></body>';
+  return doc;
+}
+
+function buildPrintOsTabs(doc: Document, initialTab: string): void {
+  const tabs = ['General_acc', 'Prepress_acc', 'Imposition_acc', 'Print_acc'] as const;
+  doc.documentElement.innerHTML = `<body><div id="job_properties_view" style="display: block;">
+    <ul class="yui-nav">
+      ${tabs.map((id) => `<li class="${id === initialTab ? 'selected' : ''}"><a href="#"><div id="${id}">${id}</div></a></li>`).join('')}
+    </ul>
+    <div class="yui-content">
+      ${tabs.map((id) => `<div class="${id === initialTab ? '' : 'yui-hidden'}"><div id="${id}_container"></div></div>`).join('')}
+    </div>
+  </div></body>`;
+}
+
+function setSelected(doc: Document, tabId: string): void {
+  for (const li of doc.querySelectorAll('#job_properties_view .yui-nav li')) {
+    const id = li.querySelector('[id$="_acc"]')?.id;
+    li.classList.toggle('selected', id === tabId);
+    const container = id ? doc.getElementById(`${id}_container`) : null;
+    container?.parentElement?.classList.toggle('yui-hidden', id !== tabId);
+  }
+}
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+describe('impositionTabAdapter PrintOS tab activation and restore', () => {
+  it('activates anchor-wrapped PrintOS tabs and restores non-General tabs like Print_acc', async () => {
+    const doc = createFrameDocument();
+    buildPrintOsTabs(doc, 'Print_acc');
+    const seenEvents: string[] = [];
+    for (const id of ['General_acc', 'Prepress_acc', 'Imposition_acc', 'Print_acc']) {
+      const anchor = doc.getElementById(id)!.closest('a')!;
+      anchor.addEventListener('click', (event) => {
+        if (id === 'Imposition_acc') {
+          seenEvents.push(`click:${event.cancelable}`);
+        }
+        event.preventDefault();
+        setSelected(doc, id);
+        if (id === 'Imposition_acc') {
+          doc.getElementById('Imposition_acc_container')!.innerHTML =
+            '<div id="LnP_Step.Columns_value_cp">1 x 12</div>' +
+            '<div id="LnP_Preview.ActualRepeatArea.Width_value">(↔) 300 x (↕) 845.5 мм</div>';
+        }
+      });
+    }
+
+    const result = await readImpositionWithTabSwitch(doc, 1000);
+    expect(result).toEqual({
+      rowsPerCopy: 12,
+      repeatLengthMm: 845.5,
+      impositionLoaded: true,
+    });
+    expect(seenEvents).toEqual(['click:true']);
+    expect(getActiveMainTabId(doc)).toBe('Print_acc');
+  });
+
+  it('retries tab activation when PrintOS binds the tab handler shortly after opening', async () => {
+    const doc = createFrameDocument();
+    buildPrintOsTabs(doc, 'General_acc');
+
+    setTimeout(() => {
+      doc.getElementById('Imposition_acc')!.closest('a')!.addEventListener('click', (event) => {
+        event.preventDefault();
+        setSelected(doc, 'Imposition_acc');
+        doc.getElementById('Imposition_acc_container')!.innerHTML =
+          '<div id="LnP_Step.Columns_value_cp">2 x 6</div>' +
+          '<div id="LnP_Preview.ActualRepeatArea.Width_value">310 x 640.25 мм</div>';
+      });
+      doc.getElementById('General_acc')!.closest('a')!.addEventListener('click', (event) => {
+        event.preventDefault();
+        setSelected(doc, 'General_acc');
+      });
+    }, 80);
+
+    const result = await readImpositionWithTabSwitch(doc, 1200);
+    expect(result).toEqual({
+      rowsPerCopy: 6,
+      repeatLengthMm: 640.25,
+      impositionLoaded: true,
+    });
+    expect(getActiveMainTabId(doc)).toBe('General_acc');
+  });
+});
+
+describe('applyCopiesToGeneralTab with Job.DefaultCopies', () => {
+  it('targets #Job.DefaultCopies instead of preceding radio inputs and sends keyCode 13', async () => {
+    const doc = createFrameDocument();
+    buildPrintOsTabs(doc, 'General_acc');
+    doc.getElementById('General_acc_container')!.innerHTML = `
+      <div id="QuantityBlock_body">
+        <div id="LnP_Job.IsPrintByLength_row_cp">
+          <div id="LnP_Job.IsPrintByLength_value_cp">
+            <div id="Job.DefaultCopies_stringValue">Копии: 25</div>
+          </div>
+        </div>
+      </div>`;
+    let keyCodeSeen = 0;
+    doc.getElementById('LnP_Job.IsPrintByLength_row_cp')!.addEventListener('click', () => {
+      const body = doc.getElementById('QuantityBlock_body')!;
+      if (doc.getElementById('Job.DefaultCopies')) return;
+      body.insertAdjacentHTML('beforeend', `
+        <input type="radio" name="qtyMode" value="copies" checked />
+        <input id="Job.DefaultCopies" type="text" value="25" />
+        <input type="radio" name="qtyMode" value="length" />
+        <input id="LnP_Job.TotalLength" type="text" value="25" disabled />
+      `);
+      doc.getElementById('Job.DefaultCopies')!.addEventListener('keydown', (e) => {
+        keyCodeSeen = (e as KeyboardEvent).keyCode;
+      });
+    });
+
+    await expect(applyCopiesToGeneralTab(doc, 160, 500)).resolves.toEqual({ ok: true });
+    expect((doc.getElementById('Job.DefaultCopies') as HTMLInputElement).value).toBe('160');
+    expect(keyCodeSeen).toBe(13);
+  });
+
+  it('waits for disabled #Job.DefaultCopies in #popups_div to become enabled', async () => {
+    const doc = createFrameDocument();
+    buildPrintOsTabs(doc, 'General_acc');
+    doc.getElementById('General_acc_container')!.innerHTML = `
+      <div id="QuantityBlock_body">
+        <div id="LnP_Job.IsPrintByLength_row_cp">
+          <div id="Job.DefaultCopies_stringValue">Копии: 25</div>
+        </div>
+      </div>`;
+    doc.body.insertAdjacentHTML(
+      'beforeend',
+      '<div id="popups_div"><input id="Job.DefaultCopies" type="text" value="25" disabled /></div>',
+    );
+    doc.getElementById('LnP_Job.IsPrintByLength_row_cp')!.addEventListener('click', () => {
+      setTimeout(() => {
+        const input = doc.getElementById('Job.DefaultCopies') as HTMLInputElement | null;
+        if (input) input.disabled = false;
+      }, 20);
+    });
+
+    await expect(applyCopiesToGeneralTab(doc, 240, 500)).resolves.toEqual({ ok: true });
+    expect((doc.getElementById('Job.DefaultCopies') as HTMLInputElement).value).toBe('240');
+  });
+});

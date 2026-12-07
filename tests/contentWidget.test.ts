@@ -61,7 +61,7 @@ it('creates no nodes on blocked hosts and follows card visibility, replacement a
   view.remove();
 });
 
-it('reads lazy imposition fields, restores the tab and writes only to the displayed job', async () => {
+it('auto-reads lazy imposition fields, restores the tab and writes only to the displayed job', async () => {
   await import('../src/entries/content/main');
   // A frame supplies a native jsdom Window for the adapter's YUI MouseEvents.
   const frame = document.createElement('iframe');
@@ -74,9 +74,11 @@ it('reads lazy imposition fields, restores the tab and writes only to the displa
     <div id="Imposition_acc_container"></div>
     <div id="QuantityBlock_body"><input value="25"></div></div>`;
   const imposition = document.getElementById('Imposition_acc_container')!;
+  let currentCols = '1 x 10';
+  let currentRepeat = '300 x 963.08 мм';
   document.getElementById('Imposition_acc')!.addEventListener('click', () => {
-    imposition.innerHTML = '<div id="LnP_Step.Columns_value_cp">1 x 10</div>' +
-      '<div id="LnP_Preview.ActualRepeatArea.Width_value">300 x 963.08 мм</div>';
+    imposition.innerHTML = `<div id="LnP_Step.Columns_value_cp">${currentCols}</div>` +
+      `<div id="LnP_Preview.ActualRepeatArea.Width_value">${currentRepeat}</div>`;
   });
   document.getElementById('General_acc')!.addEventListener('click', () => imposition.replaceChildren());
   await setStorage('settings', {
@@ -85,8 +87,7 @@ it('reads lazy imposition fields, restores the tab and writes only to the displa
   const root = document.getElementById('printos-helper-root')!.shadowRoot!;
   const ui = within(root.querySelector<HTMLElement>('.widget')!);
   await ui.findByRole('tab', { name: 'Калькулятор', selected: true });
-  fireEvent.click(await ui.findByRole('button', { name: 'Считать' }));
-  await ui.findByText('Данные оттиска загружены.');
+  await ui.findByText(/10 ряд\. · 963,08 мм/);
   expect(imposition.childElementCount).toBe(0);
   for (const [label, value] of [['Ручьи', '15'], ['В ряду', '5'], ['Тираж (шт.)', '30000']] as const) {
     fireEvent.input(ui.getByLabelText(label), { target: { value } });
@@ -97,12 +98,43 @@ it('reads lazy imposition fields, restores the tab and writes only to the displa
   await ui.findByText(/Тираж применён/);
   quantity.remove();
   fireEvent.click(ui.getByRole('button', { name: 'Применить тираж' }));
+  currentCols = '1 x 6';
+  currentRepeat = '300 x 550 мм';
   document.getElementById('job_prob_title')!.textContent = 'Заказ_2.pdf';
   quantity.value = '25';
   document.getElementById('QuantityBlock_body')!.append(quantity);
   await ui.findByText('Заказ_2.pdf');
+  await ui.findByText(/6 ряд\. · 550 мм/);
   expect(quantity.value).toBe('25');
   expect(ui.getByLabelText<HTMLInputElement>('Тираж (шт.)').value).toBe('');
+});
+
+it('keeps manual read retry working when initial auto-read did not receive data', async () => {
+  await import('../src/entries/content/main');
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  vi.stubGlobal('document', frame.contentDocument!);
+  document.body.innerHTML = `<div id="job_properties_view" style="display:block">
+    <div id="job_prob_title">Заказ_Retry.pdf</div>
+    <ul><li class="selected"><a href="#"><div id="General_acc">Задание</div></a></li>
+    <li><a href="#"><div id="Imposition_acc">Шаг и оттиск</div></a></li></ul>
+    <div id="Imposition_acc_container"></div></div>`;
+  let ready = false;
+  const imposition = document.getElementById('Imposition_acc_container')!;
+  document.getElementById('Imposition_acc')!.closest('a')!.addEventListener('click', (event) => {
+    event.preventDefault();
+    if (!ready) return;
+    imposition.innerHTML = '<div id="LnP_Step.Columns_value_cp">1 x 8</div>' +
+      '<div id="LnP_Preview.ActualRepeatArea.Width_value">300 x 812.5 мм</div>';
+  });
+  await setStorage('settings', {
+    ...getDefaultValue('settings'), allowedHosts: [location.host], defaultMode: 'calculator',
+  });
+  const root = document.getElementById('printos-helper-root')!.shadowRoot!;
+  const ui = within(root.querySelector<HTMLElement>('.widget')!);
+  ready = true;
+  fireEvent.click(await ui.findByRole('button', { name: /Счит/ }));
+  await ui.findByText(/8 ряд\. · 812,5 мм/);
 });
 
 it('honors showFloatingWidget on allowed hosts and mounts or removes the widget reactively', async () => {

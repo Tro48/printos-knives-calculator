@@ -37,6 +37,7 @@ export const PRINTOS_IDS = {
   isPrintByLengthValue: 'LnP_Job.IsPrintByLength_value_cp',
   isPrintByLengthValueCp: 'LnP_Job.IsPrintByLength_value_cp',
   defaultCopiesStringValue: 'Job.DefaultCopies_stringValue',
+  defaultCopiesInput: 'Job.DefaultCopies',
   totalLengthStringValue: 'LnP_Job.TotalLength_stringValue',
 
   // Imposition tab values.
