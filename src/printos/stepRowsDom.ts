@@ -1,0 +1,107 @@
+import { isEditableTextInput } from './domActions';
+import { PRINTOS_IDS, byId } from './selectors';
+
+export interface ViewportState {
+  scrollX: number;
+  scrollY: number;
+  activeElement: HTMLElement | null;
+  shadowActiveElement: HTMLElement | null;
+}
+
+export function saveViewportState(doc: Document): ViewportState {
+  const win = doc.defaultView;
+  const activeElement = doc.activeElement instanceof HTMLElement ? doc.activeElement : null;
+  const shadowActive = activeElement?.shadowRoot?.activeElement;
+  return {
+    scrollX: win?.scrollX ?? 0,
+    scrollY: win?.scrollY ?? 0,
+    activeElement,
+    shadowActiveElement: shadowActive instanceof HTMLElement ? shadowActive : null,
+  };
+}
+
+export function restoreViewportState(doc: Document, state: ViewportState): void {
+  try {
+    const win = doc.defaultView;
+    if (win && (win.scrollX !== state.scrollX || win.scrollY !== state.scrollY)) {
+      win.scrollTo(state.scrollX, state.scrollY);
+    }
+  } catch {
+    // Ignore scroll restoration failures in synthetic documents.
+  }
+  try {
+    const target = state.shadowActiveElement?.isConnected
+      ? state.shadowActiveElement
+      : state.activeElement?.isConnected &&
+          !state.activeElement.closest(`#${PRINTOS_IDS.impositionContainer}`)
+        ? state.activeElement
+        : null;
+    target?.focus({ preventScroll: true });
+  } catch {
+    // Focus restoration is best-effort only.
+  }
+}
+
+export function isAutoCheckboxDisabled(el: HTMLElement): boolean {
+  if (el.tagName === 'INPUT') return (el as HTMLInputElement).disabled;
+  return (
+    el.classList.contains('check_box_disabled_selected') ||
+    el.classList.contains('check_box_disabled_unselected') ||
+    el.closest('.disabled') !== null
+  );
+}
+
+export function isAutoCheckboxChecked(el: HTMLElement): boolean {
+  if (el.tagName === 'INPUT') return (el as HTMLInputElement).checked;
+  if (
+    el.classList.contains('check_box_unselected') ||
+    el.classList.contains('check_box_disabled_unselected')
+  ) {
+    return false;
+  }
+  return (
+    el.getAttribute('value') === 'true' ||
+    el.getAttribute('aria-checked') === 'true' ||
+    el.classList.contains('check_box_selected')
+  );
+}
+
+export function findAvailableStepRowsTarget(doc: Document): HTMLElement | null {
+  const el = byId(doc, PRINTOS_IDS.stepRowsInput);
+  if (!el || el.style.display === 'none' || el.closest('.yui-hidden') !== null) return null;
+  if (el.tagName === 'INPUT') {
+    return (el as HTMLInputElement).disabled ? null : el;
+  }
+  if (
+    el.closest('.disabled') !== null ||
+    el.classList.contains('disabled') ||
+    el.classList.contains('is-disabled') ||
+    el.classList.contains('control_value_disabled')
+  ) {
+    return null;
+  }
+  return el;
+}
+
+export function findEditableStepRowsInput(doc: Document): HTMLInputElement | null {
+  try {
+    const rowsEl = byId(doc, PRINTOS_IDS.stepRowsInput);
+    const columnsRow = byId(doc, PRINTOS_IDS.stepColumnsRow);
+    const popups = byId(doc, PRINTOS_IDS.popupsDiv);
+    const groups: Array<Iterable<Element> | Array<Element | null>> = [
+      [rowsEl],
+      rowsEl?.querySelectorAll('input') ?? [],
+      doc.querySelectorAll('input[id*="LnP_Step.Rows"], [id*="LnP_Step.Rows"] input'),
+      columnsRow?.querySelectorAll('input[id*="Rows"]') ?? [],
+      popups?.querySelectorAll('input[id*="Rows"], input[id*="LnP_Step"]') ?? [],
+    ];
+    for (const group of groups) {
+      for (const candidate of group) {
+        if (isEditableTextInput(candidate)) return candidate;
+      }
+    }
+  } catch {
+    // Ignore selector failures on an unexpected host DOM.
+  }
+  return null;
+}

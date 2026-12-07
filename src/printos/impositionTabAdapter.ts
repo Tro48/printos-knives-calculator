@@ -4,10 +4,14 @@ import {
   getActiveMainTabId,
   type MainTabId,
 } from './generalTabAdapter';
-import { parseRepeatLengthMm, parseRowsPerCopy } from './parsers';
+import {
+  parsePositiveInteger,
+  parseRepeatLengthMm,
+  parseRowsPerCopy,
+} from './parsers';
 import { PRINTOS_IDS, byId } from './selectors';
 
-type ImpositionSnapshot = Pick<
+export type ImpositionSnapshot = Pick<
   PrintOsJobSnapshot,
   'rowsPerCopy' | 'repeatLengthMm' | 'impositionLoaded'
 >;
@@ -17,11 +21,30 @@ function readText(doc: Document, id: string): string | null {
   return text ? text : null;
 }
 
+function readStepRowsValue(doc: Document): number | null {
+  const el = byId(doc, PRINTOS_IDS.stepRowsInput);
+  if (!el) {
+    return null;
+  }
+  if (el.tagName === 'INPUT') {
+    const input = el as HTMLInputElement;
+    return input.disabled ? null : parsePositiveInteger(input.value);
+  }
+  if (el.closest('.disabled') !== null) {
+    return null;
+  }
+  const nested = el.querySelector('input');
+  if (nested && !nested.disabled) {
+    return parsePositiveInteger(nested.value);
+  }
+  return parsePositiveInteger(el.textContent);
+}
+
 export function readImpositionSnapshot(doc: Document): ImpositionSnapshot {
   try {
-    const rowsPerCopy = parseRowsPerCopy(
-      readText(doc, PRINTOS_IDS.stepColumnsValue),
-    );
+    const rowsPerCopy =
+      readStepRowsValue(doc) ??
+      parseRowsPerCopy(readText(doc, PRINTOS_IDS.stepColumnsValue));
     const repeatLengthMm = parseRepeatLengthMm(
       readText(doc, PRINTOS_IDS.actualRepeatAreaWidthValue),
     );
