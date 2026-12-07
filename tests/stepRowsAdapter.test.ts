@@ -235,37 +235,45 @@ describe('stepRowsAdapter', () => {
     });
   });
 
-  it('waits through long async delays after checkbox click and only returns to General_acc after changes apply', async () => {
+  it('waits for control_value_enabled on LnP_Step.Columns_value_cp, clicks it to reveal LnP_Step.Rows, and waits for apply', async () => {
     vi.useFakeTimers();
     const doc = createFrameDocument();
-    buildStepAndRepeatDom(doc, { initialTab: 'General_acc', updateRepeatOnRowsChange: false });
+    buildStepAndRepeatDom(doc, { initialTab: 'General_acc', dynamicRowsOnUncheck: true });
 
     const mask = doc.createElement('div');
     mask.id = 'custom_mask';
     mask.style.display = 'none';
     doc.body.appendChild(mask);
 
+    const colsValue = doc.getElementById('LnP_Step.Columns_value_cp')!;
+    colsValue.className = 'control_value_disabled';
     const oldCheckbox = doc.getElementById('LnP_Layout.AutoStepAndRepeat_value_cp_checkBox')!;
     const checkbox = oldCheckbox.cloneNode(true) as HTMLElement;
     oldCheckbox.replaceWith(checkbox);
+
     let checkboxClicks = 0;
     checkbox.addEventListener('click', () => {
       checkboxClicks++;
       setTimeout(() => {
         checkbox.setAttribute('value', 'false');
         checkbox.className = 'check_box_unselected';
-        const rowsEl = doc.getElementById('LnP_Step.Rows') as HTMLInputElement;
-        rowsEl.disabled = false;
+        colsValue.className = 'control_value_enabled';
       }, 2800);
     });
-
-    const rowsInput = doc.getElementById('LnP_Step.Rows') as HTMLInputElement;
-    rowsInput.addEventListener('change', () => {
-      mask.style.display = 'block';
-      setTimeout(() => {
-        doc.getElementById('LnP_Preview.ActualRepeatArea.Width_value')!.textContent = '(↔) 304.4 x (↕) 577.85 мм';
-        mask.style.display = 'none';
-      }, 1500);
+    colsValue.addEventListener('click', () => {
+      if (!colsValue.classList.contains('control_value_enabled') || doc.getElementById('LnP_Step.Rows')) return;
+      const rowsInput = doc.createElement('input');
+      rowsInput.id = 'LnP_Step.Rows';
+      rowsInput.type = 'text';
+      rowsInput.value = '10';
+      doc.getElementById('LnP_Step.Columns_row_cp')!.appendChild(rowsInput);
+      rowsInput.addEventListener('change', () => {
+        mask.style.display = 'block';
+        setTimeout(() => {
+          doc.getElementById('LnP_Preview.ActualRepeatArea.Width_value')!.textContent = '(↔) 304.4 x (↕) 577.85 мм';
+          mask.style.display = 'none';
+        }, 1500);
+      });
     });
 
     const promise = applyRowsToImpositionTab(doc, 6, { minRows: 5, maxRows: 10 });
@@ -276,10 +284,7 @@ describe('stepRowsAdapter', () => {
     await vi.advanceTimersByTimeAsync(800);
     const result = await promise;
     expect(checkboxClicks).toBe(1);
-    expect(result).toEqual({
-      ok: true,
-      snapshot: { rowsPerCopy: 6, repeatLengthMm: 577.85, impositionLoaded: true },
-    });
+    expect(result).toEqual({ ok: true, snapshot: { rowsPerCopy: 6, repeatLengthMm: 577.85, impositionLoaded: true } });
     expect(getActiveMainTabId(doc)).toBe('General_acc');
   });
 });

@@ -13,6 +13,7 @@ import { PRINTOS_IDS, byId } from './selectors';
 import {
   findAvailableStepRowsTarget,
   findEditableStepRowsInput,
+  findEnabledColumnsValue,
   isAutoCheckboxChecked,
   isAutoCheckboxDisabled,
   isCustomMaskVisible,
@@ -176,7 +177,10 @@ export async function applyRowsToImpositionTab(
 
     const controlsReady = await waitForDomCondition(
       doc,
-      () => byId(doc, PRINTOS_IDS.autoStepAndRepeatCheckbox) ?? findAvailableStepRowsTarget(doc),
+      () =>
+        byId(doc, PRINTOS_IDS.autoStepAndRepeatCheckbox) ??
+        findAvailableStepRowsTarget(doc) ??
+        byId(doc, PRINTOS_IDS.stepColumnsValue),
       {
         timeoutMs: waitMs,
         attributeFilter: STEP_ATTRS,
@@ -203,15 +207,29 @@ export async function applyRowsToImpositionTab(
     const uncheckError = uncheckAutoStepAndRepeat(doc);
     if (uncheckError) return { ok: false, reason: uncheckError };
 
-    const rowsTarget = await waitForDomCondition(
+    const stepTrigger = await waitForDomCondition(
       doc,
       () => {
         const cb = byId(doc, PRINTOS_IDS.autoStepAndRepeatCheckbox);
         if (cb && isAutoCheckboxChecked(cb)) return null;
-        return findAvailableStepRowsTarget(doc);
+        return findAvailableStepRowsTarget(doc) ?? findEnabledColumnsValue(doc);
       },
       { timeoutMs: waitMs, attributeFilter: STEP_ATTRS, shouldAbort },
     );
+    if (!stepTrigger) {
+      return { ok: false, reason: 'Поле количества рядов LnP_Step.Rows не стало доступным.' };
+    }
+    if (shouldAbort()) return { ok: false, reason: 'Задание изменилось. Проверьте параметры.' };
+
+    let rowsTarget = findAvailableStepRowsTarget(doc);
+    if (!rowsTarget) {
+      clickElementOnce(doc, stepTrigger);
+      rowsTarget = await waitForDomCondition(doc, () => findAvailableStepRowsTarget(doc), {
+        timeoutMs: waitMs,
+        attributeFilter: STEP_ATTRS,
+        shouldAbort,
+      });
+    }
     if (!rowsTarget) {
       return { ok: false, reason: 'Поле количества рядов LnP_Step.Rows не стало доступным.' };
     }

@@ -43,8 +43,12 @@ export function restoreViewportState(doc: Document, state: ViewportState): void 
 }
 
 export function isElementVisible(doc: Document, el: HTMLElement): boolean {
-  if (!el.isConnected || el.style.display === 'none' || el.closest('.yui-hidden') !== null) {
-    return false;
+  let cur: HTMLElement | null = el;
+  while (cur) {
+    if (!cur.isConnected || cur.style.display === 'none' || cur.classList.contains('yui-hidden')) {
+      return false;
+    }
+    cur = cur.parentElement;
   }
   try {
     const style = doc.defaultView?.getComputedStyle?.(el);
@@ -55,6 +59,12 @@ export function isElementVisible(doc: Document, el: HTMLElement): boolean {
     // Ignore computed style failures in detached frames.
   }
   return true;
+}
+
+export function findEnabledColumnsValue(doc: Document): HTMLElement | null {
+  const el = byId(doc, PRINTOS_IDS.stepColumnsValue);
+  if (!el || !isElementVisible(doc, el)) return null;
+  return el.classList.contains('control_value_enabled') ? el : null;
 }
 
 export function isCustomMaskVisible(doc: Document): boolean {
