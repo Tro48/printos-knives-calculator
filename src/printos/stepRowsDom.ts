@@ -42,6 +42,26 @@ export function restoreViewportState(doc: Document, state: ViewportState): void 
   }
 }
 
+export function isElementVisible(doc: Document, el: HTMLElement): boolean {
+  if (!el.isConnected || el.style.display === 'none' || el.closest('.yui-hidden') !== null) {
+    return false;
+  }
+  try {
+    const style = doc.defaultView?.getComputedStyle?.(el);
+    if (style && (style.display === 'none' || style.visibility === 'hidden')) {
+      return false;
+    }
+  } catch {
+    // Ignore computed style failures in detached frames.
+  }
+  return true;
+}
+
+export function isCustomMaskVisible(doc: Document): boolean {
+  const mask = byId(doc, 'custom_mask');
+  return mask !== null && isElementVisible(doc, mask);
+}
+
 export function isAutoCheckboxDisabled(el: HTMLElement): boolean {
   if (el.tagName === 'INPUT') return (el as HTMLInputElement).disabled;
   return (
@@ -68,7 +88,7 @@ export function isAutoCheckboxChecked(el: HTMLElement): boolean {
 
 export function findAvailableStepRowsTarget(doc: Document): HTMLElement | null {
   const el = byId(doc, PRINTOS_IDS.stepRowsInput);
-  if (!el || el.style.display === 'none' || el.closest('.yui-hidden') !== null) return null;
+  if (!el || !isElementVisible(doc, el)) return null;
   if (el.tagName === 'INPUT') {
     return (el as HTMLInputElement).disabled ? null : el;
   }
@@ -94,6 +114,7 @@ export function findEditableStepRowsInput(doc: Document): HTMLInputElement | nul
       doc.querySelectorAll('input[id*="LnP_Step.Rows"], [id*="LnP_Step.Rows"] input'),
       columnsRow?.querySelectorAll('input[id*="Rows"]') ?? [],
       popups?.querySelectorAll('input[id*="Rows"], input[id*="LnP_Step"]') ?? [],
+      popups?.querySelectorAll('input') ?? [],
     ];
     for (const group of groups) {
       for (const candidate of group) {
