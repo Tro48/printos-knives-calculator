@@ -9,7 +9,7 @@ import { calculateCopies } from './calculateCopies';
 import { findJobMaxRows } from './jobMaxRowsCache';
 import { JobSummaryBar } from './JobSummaryBar';
 import { computeRowBounds } from './rowBounds';
-import { RowsEditor, type ApplyRows } from './RowsEditor';
+import { RowsEditor, RowsEditorSkeleton, type ApplyRows } from './RowsEditor';
 
 export interface CalculatorViewProps {
   snapshot: PrintOsJobSnapshot | null;
@@ -32,7 +32,7 @@ const meters = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 });
 
 function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCopies, onApplyRows }: CalculatorViewProps) {
   const [streams, setStreams] = useState('');
-  const [labelsPerRow, setLabelsPerRow] = useState('');
+  const [labelsPerRow, setLabelsPerRow] = useState('1');
   const [orderQuantity, setOrderQuantity] = useState('');
   const [extraMeters, setExtraMeters] = useState('');
   const [settings] = useSyncedStorage('settings');
@@ -75,7 +75,7 @@ function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCop
 
   const hasCalculatorInputs =
     streams.trim() !== '' ||
-    labelsPerRow.trim() !== '' ||
+    (labelsPerRow.trim() !== '' && labelsPerRow.trim() !== '1') ||
     orderQuantity.trim() !== '' ||
     extraMeters.trim() !== '' ||
     selectedIds.length > 0;
@@ -119,15 +119,19 @@ function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCop
     <div class="calc-layout">
       <div class="calc-entry">
         <JobSummaryBar snapshot={snapshot} onReadFromJob={onReadFromJob} readingImposition={readingImposition} />
-        {handleApplyRows && snapshot?.impositionLoaded && snapshot.rowsPerCopy !== null && rowBounds && (
-          <RowsEditor
-            rowsPerCopy={snapshot.rowsPerCopy}
-            bounds={rowBounds}
-            onApplyRows={handleApplyRows}
-            baselineCopies={baselineRef.current}
-            canRecalculateCopies={!hasCalculatorInputs}
-            disabled={readingImposition}
-          />
+        {handleApplyRows && (
+          snapshot?.impositionLoaded && snapshot.rowsPerCopy !== null && rowBounds ? (
+            <RowsEditor
+              rowsPerCopy={snapshot.rowsPerCopy}
+              bounds={rowBounds}
+              onApplyRows={handleApplyRows}
+              baselineCopies={baselineRef.current}
+              canRecalculateCopies={!hasCalculatorInputs}
+              disabled={readingImposition}
+            />
+          ) : (
+            <RowsEditorSkeleton loading={Boolean(readingImposition)} />
+          )
         )}
         <div class="calc-inputs">
           <NumberField label="Ручьи" value={streams} onChange={setStreams} error={countError(streams)} required />

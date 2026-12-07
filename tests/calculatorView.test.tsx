@@ -53,6 +53,7 @@ it('calculates the reference order, recovers a failed apply, and clears fields f
     rerender(<CalculatorView snapshot={{ ...job, currentCopies: 160 }} onApplyCopies={apply} />);
     expect(screen.getByText('160')).toBeTruthy();
     rerender(<CalculatorView snapshot={{ ...job, jobName: 'B.pdf' }} onApplyCopies={apply} />);
+    expect(screen.getByLabelText<HTMLInputElement>('В ряду').value).toBe('1');
     expect(screen.getByLabelText<HTMLInputElement>('Тираж (шт.)').value).toBe('');
     expect((await screen.findByLabelText<HTMLInputElement>(/Матовая ламинация/)).checked).toBe(false);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Применить тираж' }).disabled).toBe(true);
@@ -61,14 +62,19 @@ it('calculates the reference order, recovers a failed apply, and clears fields f
   }
 });
 
-it('offers a read retry and associates invalid operator input with a correction', async () => {
+it('offers a read retry, strips non-numeric characters, and associates invalid input with a correction', async () => {
   const read = vi.fn().mockRejectedValue(new Error());
   render(<CalculatorView snapshot={{ ...job, impositionLoaded: false, rowsPerCopy: null }}
     onReadFromJob={read} />);
   fireEvent.click(screen.getByRole('button', { name: 'Считать' }));
   await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/считать/i));
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Считать' }).disabled).toBe(false);
-  enter('В ряду', '2.5');
+  expect(screen.getByLabelText<HTMLInputElement>('В ряду').value).toBe('1');
+  enter('Ручьи', '12abc');
+  expect(screen.getByLabelText<HTMLInputElement>('Ручьи').value).toBe('12');
+  enter('Доп. (м)', '1,5abc.2');
+  expect(screen.getByLabelText<HTMLInputElement>('Доп. (м)').value).toBe('1,52');
+  enter('В ряду', '0');
   const field = screen.getByLabelText('В ряду');
   expect(field.getAttribute('aria-invalid')).toBe('true');
   expect(field.getAttribute('title')).toMatch(/целое/i);

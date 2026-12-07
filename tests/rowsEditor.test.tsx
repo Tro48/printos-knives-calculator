@@ -64,7 +64,26 @@ it('lets the operator change rows within [minRows, maxRows], preserves inputs, a
   expect(screen.getByText(/5–8/)).toBeTruthy();
 });
 
-it('recalculates copies from baseline without drift on re-entry and restores cached maxRows', async () => {
+it('renders a fixed loading skeleton before imposition loads and strips letters from rows input', async () => {
+  const applyRows = vi.fn().mockResolvedValue({ ok: true });
+  const { container, rerender } = render(
+    <CalculatorView snapshot={{ ...job, impositionLoaded: false, rowsPerCopy: null, repeatLengthMm: null }}
+      readingImposition onApplyRows={applyRows} />,
+  );
+
+  const skeleton = container.querySelector('.rows-editor--skeleton');
+  expect(skeleton).toBeTruthy();
+  expect(skeleton?.classList.contains('rows-editor--loading')).toBe(true);
+  expect(screen.queryByLabelText('Ряды')).toBeNull();
+
+  rerender(<CalculatorView snapshot={job} onApplyRows={applyRows} />);
+  expect(container.querySelector('.rows-editor--skeleton')).toBeNull();
+  const rowsInput = screen.getByLabelText<HTMLInputElement>('Ряды');
+  fireEvent.input(rowsInput, { target: { value: '6abc' } });
+  expect(rowsInput.value).toBe('6');
+});
+
+it('recalculates copies from baseline by default without checkbox and restores cached maxRows', async () => {
   await setStorage('jobMaxRows', [{ jobName: 'Saved.pdf', maxRows: 10 }]);
   const applyRows = vi.fn().mockResolvedValue({ ok: true });
   const savedJob: PrintOsJobSnapshot = {
@@ -77,8 +96,7 @@ it('recalculates copies from baseline without drift on re-entry and restores cac
   };
 
   const { rerender } = render(<CalculatorView snapshot={savedJob} onApplyRows={applyRows} />);
-  const recalc = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Пересчитать копии' });
-  expect(recalc.checked).toBe(true);
+  expect(screen.queryByRole('checkbox', { name: 'Пересчитать копии' })).toBeNull();
 
   fireEvent.input(screen.getByLabelText('Ряды'), { target: { value: '6' } });
   expect(screen.getByText(/≈ 270 коп\./)).toBeTruthy();
@@ -93,12 +111,12 @@ it('recalculates copies from baseline without drift on re-entry and restores cac
   fireEvent.click(screen.getByRole('button', { name: 'Изменить ряды' }));
   await waitFor(() => expect(applyRows).toHaveBeenLastCalledWith(10, expect.objectContaining({ maxRows: 10 }), 160));
 
-  // Unchecking the option skips automatic copies update; cached maxRows allows increasing from 6 on fresh mount.
+  // Cached maxRows allows increasing from 6 on fresh mount; calculator inputs skip automatic copy updates.
   rerender(<CalculatorView snapshot={{ ...savedJob, jobName: 'Other.pdf', rowsPerCopy: 6, repeatLengthMm: 577.85, currentCopies: 270 }} onApplyRows={applyRows} />);
   await setStorage('jobMaxRows', [{ jobName: 'Saved.pdf', maxRows: 10 }]);
   rerender(<CalculatorView snapshot={{ ...savedJob, rowsPerCopy: 6, repeatLengthMm: 577.85, currentCopies: 270 }} onApplyRows={applyRows} />);
   await screen.findByText(/5–10/);
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Пересчитать копии' }));
+  fireEvent.input(screen.getByLabelText('Ручьи'), { target: { value: '15' } });
   fireEvent.input(screen.getByLabelText('Ряды'), { target: { value: '8' } });
   fireEvent.click(screen.getByRole('button', { name: 'Изменить ряды' }));
   await waitFor(() => expect(applyRows).toHaveBeenLastCalledWith(8, expect.objectContaining({ maxRows: 10 })));
