@@ -150,6 +150,8 @@ export function readGeneralTabSnapshot(
     readText(doc, PRINTOS_IDS.jobNameValue);
 
   const quantityRowText = readText(doc, PRINTOS_IDS.isPrintByLengthRow);
+  const openCopiesInput = findEditableQuantityInput(doc);
+  const openCopies = openCopiesInput ? parseCopiesText(openCopiesInput.value) : null;
   const copiesText =
     readText(doc, PRINTOS_IDS.defaultCopiesStringValue) ??
     readText(doc, PRINTOS_IDS.isPrintByLengthValue) ??
@@ -159,7 +161,7 @@ export function readGeneralTabSnapshot(
 
   return {
     jobName,
-    currentCopies: parseCopiesText(copiesText),
+    currentCopies: openCopies ?? parseCopiesText(copiesText),
     currentMeters: parseMetersText(metersText),
   };
 }

@@ -14,6 +14,11 @@ export interface WidgetSize {
   height: number;
 }
 
+export interface JobMaxRowsEntry {
+  jobName: string;
+  maxRows: number;
+}
+
 export interface StorageSchema {
   settings: PluginSettings;
   knives: KnifeRecord[];
@@ -23,6 +28,7 @@ export interface StorageSchema {
   widgetSize: WidgetSize;
   widgetCollapsed: boolean;
   widgetPinned: boolean;
+  jobMaxRows: JobMaxRowsEntry[];
 }
 
 export type StorageKey = keyof StorageSchema;
@@ -37,6 +43,7 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
   'widgetSize',
   'widgetCollapsed',
   'widgetPinned',
+  'jobMaxRows',
 ];
 
 export const DEFAULT_STORAGE_VALUES: StorageSchema = {
@@ -48,6 +55,7 @@ export const DEFAULT_STORAGE_VALUES: StorageSchema = {
   widgetSize: { width: 320, height: 320 },
   widgetCollapsed: false,
   widgetPinned: false,
+  jobMaxRows: [],
 };
 
 type MemoryListener = (newValue: unknown, oldValue: unknown) => void;

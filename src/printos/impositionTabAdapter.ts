@@ -4,12 +4,9 @@ import {
   getActiveMainTabId,
   type MainTabId,
 } from './generalTabAdapter';
-import {
-  parsePositiveInteger,
-  parseRepeatLengthMm,
-  parseRowsPerCopy,
-} from './parsers';
+import { parsePositiveInteger, parseRepeatLengthMm, parseRowsPerCopy } from './parsers';
 import { PRINTOS_IDS, byId } from './selectors';
+import { readAutoStepAndRepeatState } from './stepRowsDom';
 
 export type ImpositionSnapshot = Pick<
   PrintOsJobSnapshot,
@@ -146,29 +143,41 @@ function waitForImpositionSnapshot(
   });
 }
 
-export async function readImpositionWithTabSwitch(
+export interface ImpositionDetails {
+  snapshot: ImpositionSnapshot;
+  autoStepAndRepeat: boolean | null;
+}
+
+export async function readImpositionDetailsWithTabSwitch(
   doc: Document,
   timeoutMs = 5000,
-): Promise<ImpositionSnapshot> {
+): Promise<ImpositionDetails> {
   let originalTab: MainTabId | null = null;
 
   try {
     const initialSnapshot = readImpositionSnapshot(doc);
     if (initialSnapshot.impositionLoaded) {
-      return initialSnapshot;
+      return {
+        snapshot: initialSnapshot,
+        autoStepAndRepeat: readAutoStepAndRepeatState(doc),
+      };
     }
 
     originalTab = getActiveMainTabId(doc);
     activateMainTab(doc, 'Imposition_acc');
 
     const waitMs = Number.isFinite(timeoutMs) ? Math.max(0, timeoutMs) : 5000;
-    return await waitForImpositionSnapshot(doc, waitMs, () => {
+    const snapshot = await waitForImpositionSnapshot(doc, waitMs, () => {
       if (getActiveMainTabId(doc) !== 'Imposition_acc') {
         activateMainTab(doc, 'Imposition_acc');
       }
     });
+    return { snapshot, autoStepAndRepeat: readAutoStepAndRepeatState(doc) };
   } catch {
-    return readImpositionSnapshot(doc);
+    return {
+      snapshot: readImpositionSnapshot(doc),
+      autoStepAndRepeat: readAutoStepAndRepeatState(doc),
+    };
   } finally {
     if (originalTab && originalTab !== 'Imposition_acc') {
       try {
@@ -178,4 +187,11 @@ export async function readImpositionWithTabSwitch(
       }
     }
   }
+}
+
+export async function readImpositionWithTabSwitch(
+  doc: Document,
+  timeoutMs = 5000,
+): Promise<ImpositionSnapshot> {
+  return (await readImpositionDetailsWithTabSwitch(doc, timeoutMs)).snapshot;
 }

@@ -1,8 +1,9 @@
 import { render } from 'preact';
+import { rememberJobMaxRows } from '../../features/calculator/jobMaxRowsCache';
 import type { RowBounds } from '../../features/calculator/rowBounds';
 import { isHostAllowed } from '../../printos/domainGuard';
 import { applyCopiesToGeneralTab, isJobPropertiesVisible, readGeneralTabSnapshot } from '../../printos/generalTabAdapter';
-import { readImpositionWithTabSwitch } from '../../printos/impositionTabAdapter';
+import { readImpositionDetailsWithTabSwitch } from '../../printos/impositionTabAdapter';
 import { observePrintOsJob } from '../../printos/jobObserver';
 import { PRINTOS_IDS, byId } from '../../printos/selectors';
 import { applyRowsToImpositionTab } from '../../printos/stepRowsAdapter';
@@ -66,11 +67,14 @@ function connectToPrintOs() {
     const entry = { session, promise: Promise.resolve() };
     entry.promise = (async () => {
       try {
-        const imposition = await readImpositionWithTabSwitch(document);
+        const { snapshot: imposition, autoStepAndRepeat } = await readImpositionDetailsWithTabSwitch(document);
         if (!snapshot || !isSessionCurrent(session) || !imposition.impositionLoaded) {
           throw new Error('Данные оттиска недоступны.');
         }
         snapshot = { ...snapshot, ...imposition };
+        if (autoStepAndRepeat === true && imposition.rowsPerCopy !== null && jobName) {
+          void rememberJobMaxRows(jobName, imposition.rowsPerCopy).catch(() => {});
+        }
       } finally {
         if (inFlightRead === entry) inFlightRead = null;
         if (session === generation && root?.host.isConnected && snapshot) show();
@@ -81,7 +85,12 @@ function connectToPrintOs() {
     return entry.promise;
   }
 
-  async function applyRowsForSession(session: number, rows: number, bounds: RowBounds) {
+  async function applyRowsForSession(
+    session: number,
+    rows: number,
+    bounds: RowBounds,
+    targetCopies?: number,
+  ): Promise<{ ok: boolean; reason?: string }> {
     if (inFlightRead && inFlightRead.session === session) {
       await inFlightRead.promise.catch(() => {});
     }
@@ -99,10 +108,31 @@ function connectToPrintOs() {
           maxRows: bounds.maxRows,
           isCurrentJob: () => isSessionCurrent(session),
         });
-        if (result.ok && result.snapshot && snapshot && isSessionCurrent(session)) {
+        if (result.ok && result.initialAutoRows && jobName) {
+          void rememberJobMaxRows(jobName, result.initialAutoRows).catch(() => {});
+        }
+        if (!result.ok) return { ok: false, reason: result.reason };
+        if (result.snapshot && snapshot && isSessionCurrent(session)) {
           snapshot = { ...snapshot, ...readGeneralTabSnapshot(document), ...result.snapshot };
         }
-        return result;
+        if (targetCopies !== undefined && isSessionCurrent(session)) {
+          const copiesRes = await applyCopiesToGeneralTab(
+            document,
+            targetCopies,
+            undefined,
+            () => isSessionCurrent(session),
+          );
+          if (!copiesRes.ok) {
+            return {
+              ok: false,
+              reason: `Ряды обновлены (${rows}), но не удалось обновить копии: ${copiesRes.reason || 'проверьте поле копий.'}`,
+            };
+          }
+          if (snapshot && isSessionCurrent(session)) {
+            snapshot = { ...snapshot, ...readGeneralTabSnapshot(document), currentCopies: targetCopies };
+          }
+        }
+        return { ok: true };
       })(),
     };
     inFlightRows = entry;
@@ -124,9 +154,15 @@ function connectToPrintOs() {
         await inFlightRows.promise.catch(() => {});
       }
       if (!isCurrent()) return { ok: false, reason: 'Задание изменилось. Проверьте тираж.' };
-      return applyCopiesToGeneralTab(document, copies, undefined, isCurrent);
+      const res = await applyCopiesToGeneralTab(document, copies, undefined, isCurrent);
+      if (res.ok && snapshot && isCurrent()) {
+        snapshot = { ...snapshot, ...readGeneralTabSnapshot(document), currentCopies: copies };
+        show();
+      }
+      return res;
     };
-    const applyRows = (rows: number, bounds: RowBounds) => applyRowsForSession(session, rows, bounds);
+    const applyRows = (rows: number, bounds: RowBounds, targetCopies?: number) =>
+      applyRowsForSession(session, rows, bounds, targetCopies);
     render(<ErrorBoundary>
       <FloatingWidget
         snapshot={snapshot}

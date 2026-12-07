@@ -96,6 +96,11 @@ export function isAutoCheckboxChecked(el: HTMLElement): boolean {
   );
 }
 
+export function readAutoStepAndRepeatState(doc: Document): boolean | null {
+  const checkbox = byId(doc, PRINTOS_IDS.autoStepAndRepeatCheckbox);
+  return checkbox ? isAutoCheckboxChecked(checkbox) : null;
+}
+
 export function findAvailableStepRowsTarget(doc: Document): HTMLElement | null {
   const el = byId(doc, PRINTOS_IDS.stepRowsInput);
   if (!el || !isElementVisible(doc, el)) return null;

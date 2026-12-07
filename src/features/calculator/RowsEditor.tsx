@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from 'preact/hooks';
 import { Button } from '../../shared/ui/Button';
+import { Checkbox } from '../../shared/ui/Checkbox';
 import { Icon } from '../../shared/ui/Icon';
+import { recalculateCopiesForRows } from './calculateCopies';
 import {
   estimateRepeatLengthMm,
   MIN_REPEAT_LENGTH_MM,
@@ -11,12 +13,15 @@ import {
 export type ApplyRows = (
   rows: number,
   bounds: RowBounds,
+  targetCopies?: number,
 ) => Promise<{ ok: boolean; reason?: string }>;
 
 interface RowsEditorProps {
   rowsPerCopy: number;
   bounds: RowBounds;
   onApplyRows: ApplyRows;
+  baselineCopies?: { copies: number; rows: number } | null;
+  canRecalculateCopies?: boolean;
   disabled?: boolean;
 }
 
@@ -28,10 +33,18 @@ interface RowsFeedback {
 
 const mmFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 
-export function RowsEditor({ rowsPerCopy, bounds, onApplyRows, disabled }: RowsEditorProps) {
+export function RowsEditor({
+  rowsPerCopy,
+  bounds,
+  onApplyRows,
+  baselineCopies,
+  canRecalculateCopies,
+  disabled,
+}: RowsEditorProps) {
   const inputId = useId();
   const noteId = `${inputId}-note`;
   const [draft, setDraft] = useState(() => String(rowsPerCopy));
+  const [recalculate, setRecalculate] = useState(true);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<RowsFeedback | null>(null);
 
@@ -46,6 +59,13 @@ export function RowsEditor({ rowsPerCopy, bounds, onApplyRows, disabled }: RowsE
   const canDecrease = !busy && !disabled && !outOfRange && baseValue > bounds.minRows;
   const canIncrease = !busy && !disabled && !outOfRange && baseValue < bounds.maxRows;
   const canApply = !busy && !disabled && !outOfRange && parsed !== null && parsed !== rowsPerCopy;
+  const showRecalculate = Boolean(
+    canRecalculateCopies && baselineCopies && baselineCopies.copies >= 1,
+  );
+  const previewCopies =
+    showRecalculate && parsed !== null && parsed !== rowsPerCopy && baselineCopies
+      ? recalculateCopiesForRows(baselineCopies.copies, baselineCopies.rows, parsed)
+      : null;
 
   function step(delta: -1 | 1) {
     const next = Math.max(bounds.minRows, Math.min(bounds.maxRows, baseValue + delta));
@@ -55,13 +75,23 @@ export function RowsEditor({ rowsPerCopy, bounds, onApplyRows, disabled }: RowsE
 
   async function apply() {
     if (!canApply || parsed === null) return;
+    const targetCopies = recalculate && previewCopies !== null ? previewCopies : undefined;
     setBusy(true);
     setFeedback(null);
     try {
-      const result = await onApplyRows(parsed, bounds);
+      const result =
+        targetCopies !== undefined
+          ? await onApplyRows(parsed, bounds, targetCopies)
+          : await onApplyRows(parsed, bounds);
       setFeedback(
         result.ok
-          ? { rows: parsed, message: `Ряды: ${parsed}.` }
+          ? {
+              rows: parsed,
+              message:
+                targetCopies !== undefined
+                  ? `Ряды: ${parsed} · Копий: ${targetCopies.toLocaleString('ru-RU')}.`
+                  : `Ряды: ${parsed}.`,
+            }
           : { rows: parsed, failure: result.reason || 'Не удалось изменить количество рядов.' },
       );
     } catch {
@@ -71,10 +101,14 @@ export function RowsEditor({ rowsPerCopy, bounds, onApplyRows, disabled }: RowsE
     }
   }
 
+  const copiesHint =
+    recalculate && previewCopies !== null
+      ? ` · ≈ ${previewCopies.toLocaleString('ru-RU')} коп.`
+      : '';
   const rangeHint = outOfRange
     ? `Оттиск < ${MIN_REPEAT_LENGTH_MM} мм`
     : parsed !== null && parsed !== rowsPerCopy
-      ? `${bounds.minRows}–${bounds.maxRows} · ≈ ${mmFormat.format(estimateRepeatLengthMm(bounds, parsed))} мм`
+      ? `${bounds.minRows}–${bounds.maxRows} · ≈ ${mmFormat.format(estimateRepeatLengthMm(bounds, parsed))} мм${copiesHint}`
       : `${bounds.minRows}–${bounds.maxRows} (≥ ${MIN_REPEAT_LENGTH_MM} мм)`;
 
   return (
@@ -107,6 +141,9 @@ export function RowsEditor({ rowsPerCopy, bounds, onApplyRows, disabled }: RowsE
         </div>
         <small class="muted rows-editor__range" id={noteId}>{rangeHint}</small>
       </div>
+      {showRecalculate && (
+        <Checkbox label="Пересчитать копии" checked={recalculate} onChange={setRecalculate} />
+      )}
       {error && <p class="error rows-editor__msg" role="alert">{error}</p>}
       {!error && current?.failure && <p class="error rows-editor__msg" role="alert">{current.failure}</p>}
       <p role="status" class="feedback rows-editor__msg">

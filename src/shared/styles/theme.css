@@ -221,6 +221,8 @@ body.popup #app {
   width: 44px; min-width: 40px; min-height: 26px; height: 26px; padding: 2px 4px; text-align: center;
 }
 .rows-editor__range { margin-inline-start: auto; font-size: 11px; }
+.rows-editor .checkbox { font-size: 12px; min-height: 20px; padding: 0; }
+.rows-editor .checkbox input { width: 14px; height: 14px; }
 .rows-editor__msg { font-size: 12px; }
 .finishing { display: flex; flex-wrap: wrap; align-items: start; gap: 0 9px; }
 .checkbox { display: flex; align-items: center; gap: 5px; padding: 2px 0; min-height: 24px; cursor: pointer; }
