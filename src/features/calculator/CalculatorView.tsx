@@ -6,8 +6,9 @@ import { Checkbox } from '../../shared/ui/Checkbox';
 import { NumberField } from '../../shared/ui/NumberField';
 import { ApplyCopiesButton, type ApplyCopies } from './ApplyCopiesButton';
 import { calculateCopies } from './calculateCopies';
+import { findJobMaxRows } from './jobMaxRowsCache';
 import { JobSummaryBar } from './JobSummaryBar';
-import { computeRowBounds, type RowBounds } from './rowBounds';
+import { computeRowBounds } from './rowBounds';
 import { RowsEditor, type ApplyRows } from './RowsEditor';
 
 export interface CalculatorViewProps {
@@ -35,17 +36,72 @@ function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCop
   const [orderQuantity, setOrderQuantity] = useState('');
   const [extraMeters, setExtraMeters] = useState('');
   const [settings] = useSyncedStorage('settings');
+  const [jobMaxRows] = useSyncedStorage('jobMaxRows');
   const finishingOptions = resolveFinishingOptions(settings);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const initialBoundsRef = useRef<RowBounds | null>(null);
+
+  const initialImpositionRef = useRef<{ rows: number; repeatLengthMm: number } | null>(null);
   if (
-    !initialBoundsRef.current &&
+    !initialImpositionRef.current &&
     snapshot?.impositionLoaded &&
     snapshot.rowsPerCopy !== null &&
     snapshot.repeatLengthMm !== null
   ) {
-    initialBoundsRef.current = computeRowBounds(snapshot.rowsPerCopy, snapshot.repeatLengthMm);
+    initialImpositionRef.current = {
+      rows: snapshot.rowsPerCopy,
+      repeatLengthMm: snapshot.repeatLengthMm,
+    };
   }
+  const cachedMaxRows = findJobMaxRows(jobMaxRows, snapshot?.jobName);
+  const rowBounds = initialImpositionRef.current
+    ? computeRowBounds(
+        initialImpositionRef.current.rows,
+        initialImpositionRef.current.repeatLengthMm,
+        cachedMaxRows,
+      )
+    : null;
+
+  const baselineRef = useRef<{ copies: number; rows: number } | null>(null);
+  const rowsEditedRef = useRef(false);
+  if (
+    !rowsEditedRef.current &&
+    snapshot?.impositionLoaded &&
+    snapshot.rowsPerCopy !== null &&
+    snapshot.currentCopies !== null &&
+    snapshot.currentCopies >= 1
+  ) {
+    baselineRef.current = { copies: snapshot.currentCopies, rows: snapshot.rowsPerCopy };
+  }
+
+  const hasCalculatorInputs =
+    streams.trim() !== '' ||
+    labelsPerRow.trim() !== '' ||
+    orderQuantity.trim() !== '' ||
+    extraMeters.trim() !== '' ||
+    selectedIds.length > 0;
+
+  const handleApplyRows: ApplyRows | undefined = onApplyRows
+    ? async (rows, bounds, targetCopies) => {
+        const res =
+          targetCopies !== undefined
+            ? await onApplyRows(rows, bounds, targetCopies)
+            : await onApplyRows(rows, bounds);
+        if (res.ok) rowsEditedRef.current = true;
+        return res;
+      }
+    : undefined;
+
+  const handleApplyCopies: ApplyCopies | undefined = onApplyCopies
+    ? async (copies) => {
+        const res = await onApplyCopies(copies);
+        if (res.ok && snapshot?.rowsPerCopy) {
+          rowsEditedRef.current = false;
+          baselineRef.current = { copies, rows: snapshot.rowsPerCopy };
+        }
+        return res;
+      }
+    : undefined;
+
   const extra = extraMeters === '' ? 0 :
     /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(extraMeters) ? Number(extraMeters.replace(',', '.')) : NaN;
   const result = calculateCopies({
@@ -63,11 +119,13 @@ function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCop
     <div class="calc-layout">
       <div class="calc-entry">
         <JobSummaryBar snapshot={snapshot} onReadFromJob={onReadFromJob} readingImposition={readingImposition} />
-        {onApplyRows && snapshot?.impositionLoaded && snapshot.rowsPerCopy !== null && initialBoundsRef.current && (
+        {handleApplyRows && snapshot?.impositionLoaded && snapshot.rowsPerCopy !== null && rowBounds && (
           <RowsEditor
             rowsPerCopy={snapshot.rowsPerCopy}
-            bounds={initialBoundsRef.current}
-            onApplyRows={onApplyRows}
+            bounds={rowBounds}
+            onApplyRows={handleApplyRows}
+            baselineCopies={baselineRef.current}
+            canRecalculateCopies={!hasCalculatorInputs}
             disabled={readingImposition}
           />
         )}
@@ -97,7 +155,7 @@ function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCop
             </> : <p class="muted">{result ? 'Расчёт выходит за допустимый диапазон.' :
               !snapshot?.impositionLoaded ? 'Нет данных оттиска.' : 'Введите параметры.'}</p>}
           </div>
-          <ApplyCopiesButton copies={copiesResult} onApplyCopies={onApplyCopies} />
+          <ApplyCopiesButton copies={copiesResult} onApplyCopies={handleApplyCopies} />
         </section>
       </div>
     </div>

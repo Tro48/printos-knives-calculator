@@ -13,6 +13,7 @@ export interface RowBounds {
 export function computeRowBounds(
   initialRows: number,
   initialRepeatLengthMm: number,
+  maxRowsOverride?: number,
 ): RowBounds | null {
   if (
     !Number.isInteger(initialRows) ||
@@ -28,10 +29,16 @@ export function computeRowBounds(
     1,
     Math.ceil((MIN_REPEAT_LENGTH_MM - 1e-6) / stepLengthMm),
   );
+  const maxRows =
+    maxRowsOverride !== undefined &&
+    Number.isInteger(maxRowsOverride) &&
+    maxRowsOverride >= initialRows
+      ? maxRowsOverride
+      : initialRows;
 
   return {
     minRows,
-    maxRows: initialRows,
+    maxRows,
     stepLengthMm,
   };
 }

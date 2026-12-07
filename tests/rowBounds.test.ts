@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { recalculateCopiesForRows } from '../src/features/calculator/calculateCopies';
+import { findJobMaxRows, upsertJobMaxRows } from '../src/features/calculator/jobMaxRowsCache';
 import {
   computeRowBounds,
   estimateRepeatLengthMm,
@@ -43,5 +45,24 @@ describe('rowBounds', () => {
     expect(computeRowBounds(0, 960)).toBeNull();
     expect(computeRowBounds(1.5, 960)).toBeNull();
     expect(computeRowBounds(10, 0)).toBeNull();
+  });
+
+  it('supports cached maxRowsOverride, recalculates copies for rows, and maintains MRU cache', () => {
+    const restored = computeRowBounds(6, 577.85, 10);
+    expect(restored?.minRows).toBe(5);
+    expect(restored?.maxRows).toBe(10);
+    expect(computeRowBounds(6, 577.85, 4)?.maxRows).toBe(6);
+
+    expect(recalculateCopiesForRows(160, 10, 6)).toBe(270);
+    expect(recalculateCopiesForRows(160, 10, 10)).toBe(160);
+    expect(recalculateCopiesForRows(100, 10, 5)).toBe(200);
+    expect(recalculateCopiesForRows(0, 10, 6)).toBeNull();
+
+    let cache = upsertJobMaxRows([], 'A.pdf', 10, 2);
+    cache = upsertJobMaxRows(cache, 'B.pdf', 8, 2);
+    cache = upsertJobMaxRows(cache, 'C.pdf', 12, 2);
+    expect(cache).toEqual([{ jobName: 'C.pdf', maxRows: 12 }, { jobName: 'B.pdf', maxRows: 8 }]);
+    expect(findJobMaxRows(cache, 'B.pdf')).toBe(8);
+    expect(findJobMaxRows(cache, 'A.pdf')).toBeUndefined();
   });
 });

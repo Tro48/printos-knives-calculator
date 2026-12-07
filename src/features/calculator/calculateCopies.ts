@@ -56,6 +56,35 @@ function calculateAdditiveMeters(
   return (is3D ? 70 : 0) + (isSCO ? 100 : 0);
 }
 
+export function roundCopiesUpToTens(rawCopies: number): number {
+  return Math.ceil(rawCopies / 10) * 10;
+}
+
+/**
+ * Recalculates copies when only rowsPerCopy changes on a saved job, keeping total
+ * printed rows (and all previously included allowances) at least constant.
+ */
+export function recalculateCopiesForRows(
+  baselineCopies: number,
+  baselineRows: number,
+  newRows: number,
+): number | null {
+  if (
+    !Number.isSafeInteger(baselineCopies) ||
+    baselineCopies < 1 ||
+    !Number.isSafeInteger(baselineRows) ||
+    baselineRows < 1 ||
+    !Number.isSafeInteger(newRows) ||
+    newRows < 1
+  ) {
+    return null;
+  }
+
+  const rawCopies = Math.ceil((baselineCopies * baselineRows) / newRows);
+  const rounded = roundCopiesUpToTens(rawCopies);
+  return Number.isSafeInteger(rounded) ? rounded : null;
+}
+
 export function calculateCopies(input: CalculatorInput): CalculatorResult | null {
   if (!isValidInput(input)) {
     return null;
@@ -92,7 +121,7 @@ export function calculateCopies(input: CalculatorInput): CalculatorResult | null
     extraMeters;
 
   const rawCopies = Math.ceil(totalMeters / copyLengthMeters);
-  const copiesResult = Math.ceil(rawCopies / 10) * 10;
+  const copiesResult = roundCopiesUpToTens(rawCopies);
 
   return {
     labelsPerCopy,

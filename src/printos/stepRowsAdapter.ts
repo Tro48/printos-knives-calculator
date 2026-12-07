@@ -32,6 +32,7 @@ export interface ApplyRowsResult {
   ok: boolean;
   reason?: string;
   snapshot?: ImpositionSnapshot;
+  initialAutoRows?: number;
 }
 
 const DEFAULT_WAIT_MS = 15000;
@@ -196,12 +197,12 @@ export async function applyRowsToImpositionTab(
     if (shouldAbort()) return { ok: false, reason: 'Задание изменилось. Проверьте параметры.' };
 
     const before = readImpositionSnapshot(doc);
-    const boundsError = validateAgainstBounds(
-      rows,
-      before,
-      byId(doc, PRINTOS_IDS.autoStepAndRepeatCheckbox),
-      options,
-    );
+    const autoCheckbox = byId(doc, PRINTOS_IDS.autoStepAndRepeatCheckbox);
+    const initialAutoRows =
+      autoCheckbox && isAutoCheckboxChecked(autoCheckbox) && before.rowsPerCopy !== null
+        ? before.rowsPerCopy
+        : undefined;
+    const boundsError = validateAgainstBounds(rows, before, autoCheckbox, options);
     if (boundsError) return { ok: false, reason: boundsError };
 
     const uncheckError = uncheckAutoStepAndRepeat(doc);
@@ -275,7 +276,7 @@ export async function applyRowsToImpositionTab(
 
     const updatedSnapshot = buildUpdatedSnapshot(before, readImpositionSnapshot(doc), rows);
     succeeded = true;
-    return { ok: true, snapshot: updatedSnapshot };
+    return { ok: true, snapshot: updatedSnapshot, initialAutoRows };
   } catch (error) {
     return {
       ok: false,

@@ -284,7 +284,7 @@ describe('stepRowsAdapter', () => {
     await vi.advanceTimersByTimeAsync(800);
     const result = await promise;
     expect(checkboxClicks).toBe(1);
-    expect(result).toEqual({ ok: true, snapshot: { rowsPerCopy: 6, repeatLengthMm: 577.85, impositionLoaded: true } });
+    expect(result).toEqual({ ok: true, initialAutoRows: 10, snapshot: { rowsPerCopy: 6, repeatLengthMm: 577.85, impositionLoaded: true } });
     expect(getActiveMainTabId(doc)).toBe('General_acc');
   });
 });

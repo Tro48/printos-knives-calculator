@@ -15,6 +15,7 @@ afterEach(async () => {
   await setStorage('widgetPosition', getDefaultValue('widgetPosition'));
   await setStorage('widgetPinned', false);
   await setStorage('widgetSize', getDefaultValue('widgetSize'));
+  await setStorage('jobMaxRows', getDefaultValue('jobMaxRows'));
   vi.unstubAllGlobals();
   document.body.replaceChildren();
 });
@@ -220,6 +221,8 @@ it('changes rows via AutoStepAndRepeat and LnP_Step.Rows while keeping the user 
       currentRepeat = `(↔) 304.4 x (↕) ${(96.308 * Number(currentRows)).toFixed(2)} мм`;
       document.getElementById('LnP_Step.Columns_value_cp')!.textContent = `1 x ${currentRows}`;
       document.getElementById('LnP_Preview.ActualRepeatArea.Width_value')!.textContent = currentRepeat;
+      // Simulate PrintOS writing an incorrect copy count on row change.
+      (document.getElementById('Job.DefaultCopies') as HTMLInputElement).value = '15';
     });
   });
 
@@ -233,5 +236,7 @@ it('changes rows via AutoStepAndRepeat and LnP_Step.Rows while keeping the user 
   await ui.findByText(/6 ряд\. · 577,85 мм/);
   expect(document.getElementById('General_acc')!.closest('li')!.classList.contains('selected')).toBe(true);
   expect(autoChecked).toBe(false);
-  expect(ui.getByText(/Ряды: 6\./)).toBeTruthy();
+  expect((document.getElementById('Job.DefaultCopies') as HTMLInputElement).value).toBe('50');
+  await ui.findByText(/Ряды: 6 · Копий: 50\./);
+  expect(await getStorage('jobMaxRows')).toEqual([{ jobName: 'Заказ_Rows.pdf', maxRows: 10 }]);
 });
