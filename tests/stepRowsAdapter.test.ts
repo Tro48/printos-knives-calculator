@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getActiveMainTabId } from '../src/printos/generalTabAdapter';
 import { readImpositionSnapshot } from '../src/printos/impositionTabAdapter';
 import { applyRowsToImpositionTab } from '../src/printos/stepRowsAdapter';
@@ -141,6 +141,7 @@ function buildStepAndRepeatDom(
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   document.body.replaceChildren();
 });
 
@@ -232,5 +233,53 @@ describe('stepRowsAdapter', () => {
       repeatLengthMm: 577.85,
       impositionLoaded: true,
     });
+  });
+
+  it('waits through long async delays after checkbox click and only returns to General_acc after changes apply', async () => {
+    vi.useFakeTimers();
+    const doc = createFrameDocument();
+    buildStepAndRepeatDom(doc, { initialTab: 'General_acc', updateRepeatOnRowsChange: false });
+
+    const mask = doc.createElement('div');
+    mask.id = 'custom_mask';
+    mask.style.display = 'none';
+    doc.body.appendChild(mask);
+
+    const oldCheckbox = doc.getElementById('LnP_Layout.AutoStepAndRepeat_value_cp_checkBox')!;
+    const checkbox = oldCheckbox.cloneNode(true) as HTMLElement;
+    oldCheckbox.replaceWith(checkbox);
+    let checkboxClicks = 0;
+    checkbox.addEventListener('click', () => {
+      checkboxClicks++;
+      setTimeout(() => {
+        checkbox.setAttribute('value', 'false');
+        checkbox.className = 'check_box_unselected';
+        const rowsEl = doc.getElementById('LnP_Step.Rows') as HTMLInputElement;
+        rowsEl.disabled = false;
+      }, 2800);
+    });
+
+    const rowsInput = doc.getElementById('LnP_Step.Rows') as HTMLInputElement;
+    rowsInput.addEventListener('change', () => {
+      mask.style.display = 'block';
+      setTimeout(() => {
+        doc.getElementById('LnP_Preview.ActualRepeatArea.Width_value')!.textContent = '(↔) 304.4 x (↕) 577.85 мм';
+        mask.style.display = 'none';
+      }, 1500);
+    });
+
+    const promise = applyRowsToImpositionTab(doc, 6, { minRows: 5, maxRows: 10 });
+    await vi.advanceTimersByTimeAsync(2850);
+    await vi.advanceTimersByTimeAsync(900);
+    expect(getActiveMainTabId(doc)).toBe('Imposition_acc');
+
+    await vi.advanceTimersByTimeAsync(800);
+    const result = await promise;
+    expect(checkboxClicks).toBe(1);
+    expect(result).toEqual({
+      ok: true,
+      snapshot: { rowsPerCopy: 6, repeatLengthMm: 577.85, impositionLoaded: true },
+    });
+    expect(getActiveMainTabId(doc)).toBe('General_acc');
   });
 });
