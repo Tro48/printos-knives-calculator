@@ -8,7 +8,7 @@ export interface UpdateState {
 }
 
 export const DEFAULT_UPDATE_STATE: UpdateState = {
-  currentVersion: '1.3.0',
+  currentVersion: '1.3.1',
   latestVersion: null,
   hasUpdate: false,
   releaseUrl: null,
