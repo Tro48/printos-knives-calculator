@@ -91,7 +91,8 @@ export function calculateCopies(input: CalculatorInput): CalculatorResult | null
     finishingAddMeters +
     extraMeters;
 
-  const copiesResult = Math.ceil(totalMeters / copyLengthMeters);
+  const rawCopies = Math.ceil(totalMeters / copyLengthMeters);
+  const copiesResult = Math.ceil(rawCopies / 10) * 10;
 
   return {
     labelsPerCopy,

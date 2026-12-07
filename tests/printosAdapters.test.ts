@@ -242,7 +242,7 @@ describe('applyCopiesToGeneralTab', () => {
     );
     expect(getActiveMainTabId(doc)).toBe('General_acc');
     expect(input?.value).toBe('160');
-    expect(events).toEqual(['input', 'change', 'keydown:Enter', 'blur']);
+    expect(events).toEqual(['input', 'change', 'blur']);
   });
 
   it('returns a failure reason when no input appears before the timeout', async () => {

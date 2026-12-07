@@ -94,7 +94,7 @@ it('auto-reads lazy imposition fields, restores the tab and writes only to the d
   }
   fireEvent.click(ui.getByRole('button', { name: 'Применить тираж' }));
   const quantity = document.querySelector<HTMLInputElement>('#QuantityBlock_body input')!;
-  expect(quantity.value).toBe('51');
+  expect(quantity.value).toBe('60');
   await ui.findByText(/Тираж применён/);
   quantity.remove();
   fireEvent.click(ui.getByRole('button', { name: 'Применить тираж' }));

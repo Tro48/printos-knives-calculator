@@ -131,14 +131,14 @@ it('tracks checked finishing rules by ID across settings changes and resets them
   enter('Ручьи', '15');
   enter('В ряду', '5');
   enter('Тираж (шт.)', '30000');
-  expect(screen.getByText('51')).toBeTruthy();
+  expect(screen.getByText('60')).toBeTruthy();
   const checkbox = await screen.findByRole('checkbox', { name: 'Фольга' });
   expect(screen.getAllByRole('checkbox')).toEqual([checkbox]);
   fireEvent.click(checkbox);
-  expect(screen.getByText('94')).toBeTruthy();
+  expect(screen.getByText('100')).toBeTruthy();
   await act(() => setStorage('settings', { ...settings, finishingOptions: [{ ...foil, name: 'Золото', meters: 10 }] }));
   expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Золото' }).checked).toBe(true);
-  expect(screen.getByText('61')).toBeTruthy();
+  expect(screen.getByText('70')).toBeTruthy();
   rerender(<CalculatorView snapshot={{ ...job, jobName: 'B.pdf' }} />);
   expect((await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Золото' })).checked).toBe(false);
   await act(() => setStorage('settings', { ...settings, finishingOptions: [] }));

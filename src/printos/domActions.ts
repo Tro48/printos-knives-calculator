@@ -245,9 +245,6 @@ export function dispatchInputEvents(
   const EventCtor =
     doc.defaultView?.Event ??
     (typeof Event !== 'undefined' ? Event : null);
-  const KeyboardEventCtor =
-    doc.defaultView?.KeyboardEvent ??
-    (typeof KeyboardEvent !== 'undefined' ? KeyboardEvent : null);
   const FocusEventCtor =
     doc.defaultView?.FocusEvent ??
     (typeof FocusEvent !== 'undefined' ? FocusEvent : null);
@@ -263,22 +260,17 @@ export function dispatchInputEvents(
     input.dispatchEvent(new EventCtor('change', { bubbles: true }));
   }
 
-  if (KeyboardEventCtor) {
-    input.dispatchEvent(
-      new KeyboardEventCtor('keydown', {
-        key: 'Enter',
-        code: 'Enter',
-        keyCode: 13,
-        which: 13,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
-  }
-
   if (FocusEventCtor) {
     input.dispatchEvent(new FocusEventCtor('blur', { bubbles: false }));
   } else if (EventCtor) {
     input.dispatchEvent(new EventCtor('blur', { bubbles: false }));
+  }
+
+  try {
+    if (input.isConnected) {
+      input.focus();
+    }
+  } catch {
+    // Focus is best-effort in detached or synthetic documents.
   }
 }
