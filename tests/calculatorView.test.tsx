@@ -53,6 +53,7 @@ it('calculates the reference order, recovers a failed apply, and clears fields f
     rerender(<CalculatorView snapshot={{ ...job, currentCopies: 160 }} onApplyCopies={apply} />);
     expect(screen.getByText('160')).toBeTruthy();
     rerender(<CalculatorView snapshot={{ ...job, jobName: 'B.pdf' }} onApplyCopies={apply} />);
+    expect(screen.getByLabelText<HTMLInputElement>('Ручьи').value).toBe('1');
     expect(screen.getByLabelText<HTMLInputElement>('В ряду').value).toBe('1');
     expect(screen.getByLabelText<HTMLInputElement>('Тираж (шт.)').value).toBe('');
     expect((await screen.findByLabelText<HTMLInputElement>(/Матовая ламинация/)).checked).toBe(false);
@@ -138,8 +139,9 @@ it('tracks checked finishing rules by ID across settings changes and resets them
   enter('В ряду', '5');
   enter('Тираж (шт.)', '30000');
   expect(screen.getByText('60')).toBeTruthy();
-  const checkbox = await screen.findByRole('checkbox', { name: 'Фольга' });
-  expect(screen.getAllByRole('checkbox')).toEqual([checkbox]);
+  const finishingGroup = await screen.findByRole('group', { name: 'Отделка' });
+  const checkbox = within(finishingGroup).getByRole('checkbox', { name: 'Фольга' });
+  expect(within(finishingGroup).getAllByRole('checkbox')).toEqual([checkbox]);
   fireEvent.click(checkbox);
   expect(screen.getByText('100')).toBeTruthy();
   await act(() => setStorage('settings', { ...settings, finishingOptions: [{ ...foil, name: 'Золото', meters: 10 }] }));
@@ -149,5 +151,23 @@ it('tracks checked finishing rules by ID across settings changes and resets them
   expect((await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Золото' })).checked).toBe(false);
   await act(() => setStorage('settings', { ...settings, finishingOptions: [] }));
   expect(screen.queryByRole('group', { name: 'Отделка' })).toBeNull();
-  expect(screen.queryByRole('checkbox')).toBeNull();
+  expect(screen.queryByRole('checkbox', { name: /Фольга|Золото/ })).toBeNull();
+});
+
+it('defaults streams to 1 and toggles the imposition preview modal via the eye checkbox', () => {
+  const { rerender } = render(<CalculatorView snapshot={job} />);
+  expect(screen.getByLabelText<HTMLInputElement>('Ручьи').value).toBe('1');
+  const eye = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Просмотр оттиска' });
+  expect(eye.disabled).toBe(true);
+  expect(eye.checked).toBe(false);
+
+  rerender(<CalculatorView snapshot={{ ...job, previewImageUrl: '/prodflow/rest/jobs/1/imppreview?thumbnail=true' }} />);
+  expect(eye.disabled).toBe(false);
+  fireEvent.click(eye);
+  expect(eye.checked).toBe(true);
+  expect(screen.getByRole('dialog', { name: 'Просмотр оттиска' })).toBeTruthy();
+
+  fireEvent.click(screen.getByTestId('imposition-preview-backdrop'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(eye.checked).toBe(false);
 });

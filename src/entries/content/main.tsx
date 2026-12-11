@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { rememberJobMaxRows } from '../../features/calculator/jobMaxRowsCache';
 import type { RowBounds } from '../../features/calculator/rowBounds';
 import { isHostAllowed } from '../../printos/domainGuard';
+import { applyCutToFinishTab } from '../../printos/finishTabAdapter';
 import { applyCopiesToGeneralTab, isJobPropertiesVisible, readGeneralTabSnapshot } from '../../printos/generalTabAdapter';
 import { readImpositionDetailsWithTabSwitch } from '../../printos/impositionTabAdapter';
 import { observePrintOsJob } from '../../printos/jobObserver';
@@ -24,7 +25,7 @@ function mountHost() {
   const mount = document.createElement('div');
   shadow.append(style, mount);
   for (const type of ['click', 'dblclick', 'keydown', 'keyup', 'keypress', 'input', 'change',
-    'mousedown', 'mouseup', 'pointerdown', 'pointermove', 'pointerup']) {
+    'mousedown', 'mouseup', 'pointerdown', 'pointermove', 'pointerup', 'wheel']) {
     shadow.addEventListener(type, (event) => event.stopPropagation());
   }
   document.documentElement.append(host);
@@ -39,12 +40,24 @@ function connectToPrintOs() {
   let autoReadGeneration = -1;
   let inFlightRead: { session: number; promise: Promise<void> } | null = null;
   let inFlightRows: { session: number; promise: Promise<unknown> } | null = null;
+  let inFlightCut: { session: number; promise: Promise<unknown> } | null = null;
+
+  function hasSessionOps(session: number) {
+    return [inFlightRead, inFlightRows, inFlightCut].some((op) => op && op.session === session);
+  }
+
+  async function waitSessionOps(session: number) {
+    for (const op of [inFlightRead, inFlightRows, inFlightCut]) {
+      if (op && op.session === session) await op.promise.catch(() => {});
+    }
+  }
 
   function unmount() {
     generation++;
     autoReadGeneration = -1;
     inFlightRead = null;
     inFlightRows = null;
+    inFlightCut = null;
     snapshot = null;
     jobName = null;
     if (!root) return;
@@ -67,11 +80,16 @@ function connectToPrintOs() {
     const entry = { session, promise: Promise.resolve() };
     entry.promise = (async () => {
       try {
-        const { snapshot: imposition, autoStepAndRepeat } = await readImpositionDetailsWithTabSwitch(document);
+        const { snapshot: imposition, autoStepAndRepeat, previewImageUrl } =
+          await readImpositionDetailsWithTabSwitch(document);
         if (!snapshot || !isSessionCurrent(session) || !imposition.impositionLoaded) {
           throw new Error('Данные оттиска недоступны.');
         }
-        snapshot = { ...snapshot, ...imposition };
+        snapshot = {
+          ...snapshot,
+          ...imposition,
+          previewImageUrl: previewImageUrl ?? snapshot.previewImageUrl ?? null,
+        };
         if (autoStepAndRepeat === true && imposition.rowsPerCopy !== null && jobName) {
           void rememberJobMaxRows(jobName, imposition.rowsPerCopy).catch(() => {});
         }
@@ -91,12 +109,7 @@ function connectToPrintOs() {
     bounds: RowBounds,
     targetCopies?: number,
   ): Promise<{ ok: boolean; reason?: string }> {
-    if (inFlightRead && inFlightRead.session === session) {
-      await inFlightRead.promise.catch(() => {});
-    }
-    if (inFlightRows && inFlightRows.session === session) {
-      await inFlightRows.promise.catch(() => {});
-    }
+    if (hasSessionOps(session)) await waitSessionOps(session);
     if (!isSessionCurrent(session)) {
       return { ok: false, reason: 'Задание изменилось. Проверьте параметры.' };
     }
@@ -113,7 +126,12 @@ function connectToPrintOs() {
         }
         if (!result.ok) return { ok: false, reason: result.reason };
         if (result.snapshot && snapshot && isSessionCurrent(session)) {
-          snapshot = { ...snapshot, ...readGeneralTabSnapshot(document), ...result.snapshot };
+          snapshot = {
+            ...snapshot,
+            ...readGeneralTabSnapshot(document),
+            ...result.snapshot,
+            previewImageUrl: result.previewImageUrl ?? snapshot.previewImageUrl ?? null,
+          };
         }
         if (targetCopies !== undefined && isSessionCurrent(session)) {
           const copiesRes = await applyCopiesToGeneralTab(
@@ -144,15 +162,39 @@ function connectToPrintOs() {
     }
   }
 
+  async function applyCutForSession(
+    session: number,
+    sheets: number,
+    useLeadIn: boolean,
+  ): Promise<{ ok: boolean; reason?: string }> {
+    if (hasSessionOps(session)) await waitSessionOps(session);
+    if (!isSessionCurrent(session)) {
+      return { ok: false, reason: 'Задание изменилось. Проверьте параметры.' };
+    }
+    const entry = {
+      session,
+      promise: applyCutToFinishTab(document, sheets, {
+        useLeadIn,
+        isCurrentJob: () => isSessionCurrent(session),
+      }),
+    };
+    inFlightCut = entry;
+    try {
+      const res = await entry.promise;
+      return res.ok ? { ok: true } : { ok: false, reason: res.reason };
+    } finally {
+      if (inFlightCut === entry) inFlightCut = null;
+      if (session === generation && root?.host.isConnected && snapshot) show();
+    }
+  }
+
   function show() {
     if (!root || !snapshot) return;
     const session = generation;
     const isCurrent = () => isSessionCurrent(session);
     const read = () => readForSession(session);
     const apply = async (copies: number) => {
-      if (inFlightRows && inFlightRows.session === session) {
-        await inFlightRows.promise.catch(() => {});
-      }
+      if (hasSessionOps(session)) await waitSessionOps(session);
       if (!isCurrent()) return { ok: false, reason: 'Задание изменилось. Проверьте тираж.' };
       const res = await applyCopiesToGeneralTab(document, copies, undefined, isCurrent);
       if (res.ok && snapshot && isCurrent()) {
@@ -163,13 +205,20 @@ function connectToPrintOs() {
     };
     const applyRows = (rows: number, bounds: RowBounds, targetCopies?: number) =>
       applyRowsForSession(session, rows, bounds, targetCopies);
+    const applyCut = (sheets: number, useLeadIn: boolean) =>
+      applyCutForSession(session, sheets, useLeadIn);
+    const waitingForJobTitle =
+      snapshot.jobName === null && byId(document, PRINTOS_IDS.impositionAcc) !== null;
+    const readingImposition = inFlightRead?.session === session;
     render(<ErrorBoundary>
       <FloatingWidget
         snapshot={snapshot}
         onReadFromJob={read}
-        readingImposition={inFlightRead?.session === session}
+        readingImposition={readingImposition}
+        loading={readingImposition || waitingForJobTitle}
         onApplyCopies={apply}
         onApplyRows={applyRows}
+        onApplyCut={applyCut}
       />
     </ErrorBoundary>, root.mount);
   }
@@ -184,19 +233,30 @@ function connectToPrintOs() {
       generation++;
       jobName = next.jobName;
       snapshot = null;
-    } else if (inFlightRows?.session === generation) {
+    } else if (inFlightRows?.session === generation || inFlightCut?.session === generation) {
       return;
     }
     // Returning to the general tab can remove the imposition fields from the DOM.
+    const preservedPreview = next.previewImageUrl ?? snapshot?.previewImageUrl ?? null;
     snapshot = !next.impositionLoaded && snapshot?.impositionLoaded ? {
-      ...next, rowsPerCopy: snapshot.rowsPerCopy, repeatLengthMm: snapshot.repeatLengthMm, impositionLoaded: true,
-    } : next;
+      ...next,
+      rowsPerCopy: snapshot.rowsPerCopy,
+      repeatLengthMm: snapshot.repeatLengthMm,
+      impositionLoaded: true,
+      previewImageUrl: preservedPreview,
+    } : {
+      ...next,
+      previewImageUrl: preservedPreview,
+    };
     root ??= mountHost();
-    show();
-    if (!snapshot.impositionLoaded && snapshot.jobName !== null &&
+    const needsThumbnailRead =
+      byId(document, PRINTOS_IDS.showThumbnailsCheckbox) !== null && !snapshot.previewImageUrl;
+    if ((!snapshot.impositionLoaded || needsThumbnailRead) && snapshot.jobName !== null &&
       autoReadGeneration !== generation && byId(document, PRINTOS_IDS.impositionAcc) !== null) {
       autoReadGeneration = generation;
       void readForSession(generation).catch(() => { /* Manual retry stays available in the UI. */ });
+    } else {
+      show();
     }
   });
   return () => { stop(); unmount(); };

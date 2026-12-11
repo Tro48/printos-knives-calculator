@@ -7,6 +7,7 @@ export interface PrintOsJobSnapshot {
   rowsPerCopy: number | null;
   repeatLengthMm: number | null;
   impositionLoaded: boolean;
+  previewImageUrl?: string | null;
 }
 
 export interface CalculatorInput {

@@ -1,6 +1,6 @@
 import type { PrintOsJobSnapshot } from '../shared/types/calculator';
 import { isJobPropertiesVisible, readGeneralTabSnapshot } from './generalTabAdapter';
-import { readImpositionSnapshot } from './impositionTabAdapter';
+import { readImpositionPreviewUrl, readImpositionSnapshot } from './impositionTabAdapter';
 import { PRINTOS_IDS, byId } from './selectors';
 
 export interface PrintOsObservation {
@@ -12,10 +12,12 @@ export function readFullJobSnapshot(doc: Document): PrintOsJobSnapshot {
   try {
     const general = readGeneralTabSnapshot(doc);
     const imposition = readImpositionSnapshot(doc);
+    const previewImageUrl = readImpositionPreviewUrl(doc);
 
     return {
       ...general,
       ...imposition,
+      previewImageUrl,
     };
   } catch {
     return {
@@ -25,6 +27,7 @@ export function readFullJobSnapshot(doc: Document): PrintOsJobSnapshot {
       rowsPerCopy: null,
       repeatLengthMm: null,
       impositionLoaded: false,
+      previewImageUrl: null,
     };
   }
 }
@@ -105,7 +108,7 @@ export function observePrintOsJob(
       let view = byId(doc, PRINTOS_IDS.jobPropertiesView);
       const options: MutationObserverInit = {
         attributes: true,
-        attributeFilter: ['style', 'class'],
+        attributeFilter: ['style', 'class', 'src', 'value'],
         characterData: true,
         childList: true,
         subtree: true,

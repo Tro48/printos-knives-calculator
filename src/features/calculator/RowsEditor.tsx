@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'preact/hooks';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { Button } from '../../shared/ui/Button';
 import { Icon } from '../../shared/ui/Icon';
 import { sanitizeNumericInput } from '../../shared/ui/NumberField';
@@ -44,11 +44,15 @@ export function RowsEditor({
   const inputId = useId();
   const noteId = `${inputId}-note`;
   const [draft, setDraft] = useState(() => String(rowsPerCopy));
+  const prevRowsRef = useRef(rowsPerCopy);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<RowsFeedback | null>(null);
 
   useEffect(() => {
-    setDraft(String(rowsPerCopy));
+    if (prevRowsRef.current !== rowsPerCopy) {
+      prevRowsRef.current = rowsPerCopy;
+      setDraft(String(rowsPerCopy));
+    }
   }, [rowsPerCopy]);
 
   const { value: parsed, error } = validateRowsInput(draft, bounds);

@@ -1,14 +1,23 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { PrintOsJobSnapshot } from '../../shared/types/calculator';
 import { Button } from '../../shared/ui/Button';
+import { Icon } from '../../shared/ui/Icon';
 
 interface JobSummaryProps {
   snapshot: PrintOsJobSnapshot | null;
   onReadFromJob?: () => Promise<void>;
   readingImposition?: boolean;
+  previewOpen?: boolean;
+  onPreviewOpenChange?: (open: boolean) => void;
 }
 
-export function JobSummaryBar({ snapshot, onReadFromJob, readingImposition }: JobSummaryProps) {
+export function JobSummaryBar({
+  snapshot,
+  onReadFromJob,
+  readingImposition,
+  previewOpen,
+  onPreviewOpenChange,
+}: JobSummaryProps) {
   const [state, setState] = useState<'idle' | 'reading' | 'done' | 'failed'>('idle');
   const [overflow, setOverflow] = useState(0);
   const wrapRef = useRef<HTMLSpanElement>(null);
@@ -38,6 +47,8 @@ export function JobSummaryBar({ snapshot, onReadFromJob, readingImposition }: Jo
     }
   }
   if (!snapshot) return <p class="muted job-hint">На странице задания PrintOS подключается автоматически.</p>;
+  const hasPreview = Boolean(snapshot.previewImageUrl);
+  const previewChecked = Boolean(previewOpen && hasPreview);
 
   return (
     <section class="job-card" aria-label="Задание PrintOS">
@@ -52,6 +63,20 @@ export function JobSummaryBar({ snapshot, onReadFromJob, readingImposition }: Jo
       <span class="job-metrics">{snapshot.rowsPerCopy ?? '—'} ряд. · {snapshot.repeatLengthMm?.toLocaleString('ru-RU', {
         maximumFractionDigits: 8,
       }) ?? '—'} мм</span>
+      <label
+        class={`eye-toggle${previewChecked ? ' eye-toggle--active' : ''}${!hasPreview ? ' eye-toggle--disabled' : ''}`}
+        title={hasPreview ? 'Просмотр оттиска' : 'Изображение оттиска недоступно'}
+      >
+        <input
+          type="checkbox"
+          class="sr-only"
+          aria-label="Просмотр оттиска"
+          checked={previewChecked}
+          disabled={!hasPreview}
+          onChange={(event) => onPreviewOpenChange?.(event.currentTarget.checked)}
+        />
+        <Icon name="eye" />
+      </label>
       {onReadFromJob && !snapshot.impositionLoaded &&
         <Button busy={reading} onClick={read}>{reading ? 'Считываем…' : 'Считать'}</Button>}
       {reading && <p role="status" class="sr-only">Загружаем данные оттиска…</p>}

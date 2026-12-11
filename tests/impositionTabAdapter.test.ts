@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyCopiesToGeneralTab, getActiveMainTabId } from '../src/printos/generalTabAdapter';
-import { readImpositionWithTabSwitch } from '../src/printos/impositionTabAdapter';
+import { readImpositionDetailsWithTabSwitch, readImpositionWithTabSwitch } from '../src/printos/impositionTabAdapter';
 
 function createFrameDocument(): Document {
   const frame = document.createElement('iframe');
@@ -85,12 +85,86 @@ describe('impositionTabAdapter PrintOS tab activation and restore', () => {
       });
     }, 80);
 
-    const result = await readImpositionWithTabSwitch(doc, 1200);
-    expect(result).toEqual({
+    await expect(readImpositionWithTabSwitch(doc, 1200)).resolves.toEqual({
       rowsPerCopy: 6,
       repeatLengthMm: 640.25,
       impositionLoaded: true,
     });
+    expect(getActiveMainTabId(doc)).toBe('General_acc');
+  });
+
+  it('clicks LnP_Preview.ShowThumbnails once and waits for thumbnail=true preview URL', async () => {
+    const doc = createFrameDocument();
+    buildPrintOsTabs(doc, 'General_acc');
+    const imp = doc.getElementById('Imposition_acc_container')!;
+    let thumbClicks = 0;
+
+    const wireThumb = () => {
+      const cb = doc.getElementById('LnP_Preview.ShowThumbnails')!;
+      cb.addEventListener('click', () => {
+        thumbClicks++;
+        cb.setAttribute('value', 'true');
+        cb.className = 'check_box_selected';
+        setTimeout(() => {
+          doc.getElementById('preview_img')?.setAttribute(
+            'src',
+            '/prodflow/rest/jobs/9e1671/imppreview?thumbnail=true&rand=2',
+          );
+        }, 30);
+      });
+    };
+
+    doc.getElementById('Imposition_acc')!.closest('a')!.addEventListener('click', (event) => {
+      event.preventDefault();
+      setSelected(doc, 'Imposition_acc');
+      imp.innerHTML =
+        '<div id="LnP_Step.Columns_value_cp">1 x 10</div>' +
+        '<div id="LnP_Preview.ActualRepeatArea.Width_value">(↔) 304.4 x (↕) 963.08 мм</div>' +
+        '<div id="LnP_Preview.ShowThumbnails" class="check_box_unselected" value="false"></div>' +
+        '<div id="previewAreaBody"><img id="preview_img" src="/prodflow/rest/jobs/9e1671/imppreview?thumbnail=false&rand=1"></div>';
+      wireThumb();
+    });
+    doc.getElementById('General_acc')!.closest('a')!.addEventListener('click', (event) => {
+      event.preventDefault();
+      setSelected(doc, 'General_acc');
+    });
+
+    const details = await readImpositionDetailsWithTabSwitch(doc, 1000);
+    expect(thumbClicks).toBe(1);
+    expect(details).toEqual({
+      snapshot: { rowsPerCopy: 10, repeatLengthMm: 963.08, impositionLoaded: true },
+      autoStepAndRepeat: null,
+      previewImageUrl: new URL('/prodflow/rest/jobs/9e1671/imppreview?thumbnail=true&rand=2', doc.baseURI).href,
+    });
+    expect(getActiveMainTabId(doc)).toBe('General_acc');
+  });
+
+  it('activates ShowThumbnails even if imposition metrics were already in DOM on General_acc', async () => {
+    const doc = createFrameDocument();
+    buildPrintOsTabs(doc, 'General_acc');
+    doc.getElementById('Imposition_acc_container')!.innerHTML =
+      '<div id="LnP_Step.Columns_value_cp">1 x 10</div>' +
+      '<div id="LnP_Preview.ActualRepeatArea.Width_value">(↔) 304.4 x (↕) 963.08 мм</div>' +
+      '<div id="LnP_Preview.ShowThumbnails" class="check_box_unselected" value="false"></div>' +
+      '<div id="previewAreaBody"><img id="preview_img" src="/prodflow/rest/jobs/abc/imppreview?thumbnail=false"></div>';
+
+    doc.getElementById('Imposition_acc')!.closest('a')!.addEventListener('click', (event) => {
+      event.preventDefault();
+      setSelected(doc, 'Imposition_acc');
+    });
+    doc.getElementById('General_acc')!.closest('a')!.addEventListener('click', (event) => {
+      event.preventDefault();
+      setSelected(doc, 'General_acc');
+    });
+    doc.getElementById('LnP_Preview.ShowThumbnails')!.addEventListener('click', () => {
+      const cb = doc.getElementById('LnP_Preview.ShowThumbnails')!;
+      cb.setAttribute('value', 'true');
+      cb.className = 'check_box_selected';
+      doc.getElementById('preview_img')!.setAttribute('src', '/prodflow/rest/jobs/abc/imppreview?thumbnail=true');
+    });
+
+    const details = await readImpositionDetailsWithTabSwitch(doc, 1000);
+    expect(details.previewImageUrl).toBe(new URL('/prodflow/rest/jobs/abc/imppreview?thumbnail=true', doc.baseURI).href);
     expect(getActiveMainTabId(doc)).toBe('General_acc');
   });
 });

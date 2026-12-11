@@ -15,16 +15,31 @@ interface PanelProps extends Partial<CalculatorViewProps> {
   preferredMode?: PluginMode;
   headerTools?: ComponentChildren;
   collapsed?: boolean;
+  loading?: boolean;
 }
 
 const modes: PluginMode[] = ['knives', 'calculator'];
 
-function Panel({ snapshot = null, onReadFromJob, readingImposition, onApplyCopies, onApplyRows, preferredMode, headerTools, collapsed }: PanelProps) {
+function Panel({
+  snapshot = null,
+  onReadFromJob,
+  readingImposition,
+  onApplyCopies,
+  onApplyRows,
+  onApplyCut,
+  previewOpen,
+  onPreviewOpenChange,
+  preferredMode,
+  headerTools,
+  collapsed,
+  loading,
+}: PanelProps) {
   const [settings] = useSyncedStorage<PluginSettings | null>('settings', null);
   const [updateState] = useSyncedStorage('updateState');
   const [choice, setChoice] = useState<PluginMode | null>(null);
   const [settingsError, setSettingsError] = useState(false);
   const id = useId();
+  const isLoading = Boolean(loading || readingImposition);
   const enabled = modes.filter((mode) => settings?.enabledModes[mode]);
   const active = [choice, preferredMode, settings?.defaultMode, ...enabled]
     .find((mode): mode is PluginMode => Boolean(mode && enabled.includes(mode)));
@@ -38,7 +53,18 @@ function Panel({ snapshot = null, onReadFromJob, readingImposition, onApplyCopie
     }
   }
   return (
-    <section class="panel" lang="ru" aria-label="PrintOS Помощник">
+    <section
+      class={`panel${isLoading ? ' panel--loading' : ''}`}
+      lang="ru"
+      aria-label="PrintOS Помощник"
+      aria-busy={isLoading || undefined}
+      onKeyDownCapture={(event) => {
+        if (isLoading) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+    >
       <header class="panel-header">
         <h1 aria-label="PrintOS Помощник"><span class="brand-mark" aria-hidden="true" />
           {!collapsed && <span class="brand-name">PrintOS Помощник</span>}
@@ -57,7 +83,16 @@ function Panel({ snapshot = null, onReadFromJob, readingImposition, onApplyCopie
             aria-labelledby={hasTabs ? `${id}-tab-${mode}` : undefined}
             aria-label={hasTabs ? undefined : MODE_LABELS[mode]} hidden={mode !== active}>
             {mode === 'knives' ? <KnifeSearchView /> :
-              <CalculatorView snapshot={snapshot} onReadFromJob={onReadFromJob} readingImposition={readingImposition} onApplyCopies={onApplyCopies} onApplyRows={onApplyRows} />}
+              <CalculatorView
+                snapshot={snapshot}
+                onReadFromJob={onReadFromJob}
+                readingImposition={readingImposition}
+                onApplyCopies={onApplyCopies}
+                onApplyRows={onApplyRows}
+                onApplyCut={onApplyCut}
+                previewOpen={previewOpen}
+                onPreviewOpenChange={onPreviewOpenChange}
+              />}
           </section>
         ))}
         {!enabled.length && <p role="status">

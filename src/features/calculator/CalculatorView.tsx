@@ -6,6 +6,8 @@ import { Checkbox } from '../../shared/ui/Checkbox';
 import { NumberField } from '../../shared/ui/NumberField';
 import { ApplyCopiesButton, type ApplyCopies } from './ApplyCopiesButton';
 import { calculateCopies } from './calculateCopies';
+import { CutEditor, type ApplyCut } from './CutEditor';
+import { ImpositionPreviewModal } from './ImpositionPreviewModal';
 import { findJobMaxRows } from './jobMaxRowsCache';
 import { JobSummaryBar } from './JobSummaryBar';
 import { computeRowBounds } from './rowBounds';
@@ -17,6 +19,9 @@ export interface CalculatorViewProps {
   readingImposition?: boolean;
   onApplyCopies?: ApplyCopies;
   onApplyRows?: ApplyRows;
+  onApplyCut?: ApplyCut;
+  previewOpen?: boolean;
+  onPreviewOpenChange?: (open: boolean) => void;
 }
 
 function positiveCount(raw: string) {
@@ -30,8 +35,17 @@ function countError(raw: string) {
 
 const meters = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 });
 
-function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCopies, onApplyRows }: CalculatorViewProps) {
-  const [streams, setStreams] = useState('');
+function CalculatorForm({
+  snapshot,
+  onReadFromJob,
+  readingImposition,
+  onApplyCopies,
+  onApplyRows,
+  onApplyCut,
+  previewOpen,
+  onPreviewOpenChange,
+}: CalculatorViewProps) {
+  const [streams, setStreams] = useState('1');
   const [labelsPerRow, setLabelsPerRow] = useState('1');
   const [orderQuantity, setOrderQuantity] = useState('');
   const [extraMeters, setExtraMeters] = useState('');
@@ -39,6 +53,19 @@ function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCop
   const [jobMaxRows] = useSyncedStorage('jobMaxRows');
   const finishingOptions = resolveFinishingOptions(settings);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [localPreviewOpen, setLocalPreviewOpen] = useState(false);
+
+  const isControlledPreview = onPreviewOpenChange !== undefined;
+  const isPreviewOpen = Boolean(
+    (isControlledPreview ? previewOpen : localPreviewOpen) && snapshot?.previewImageUrl,
+  );
+  const setPreviewOpen = (open: boolean) => {
+    if (isControlledPreview) {
+      onPreviewOpenChange(open);
+    } else {
+      setLocalPreviewOpen(open);
+    }
+  };
 
   const initialImpositionRef = useRef<{ rows: number; repeatLengthMm: number } | null>(null);
   if (
@@ -74,7 +101,7 @@ function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCop
   }
 
   const hasCalculatorInputs =
-    streams.trim() !== '' ||
+    (streams.trim() !== '' && streams.trim() !== '1') ||
     (labelsPerRow.trim() !== '' && labelsPerRow.trim() !== '1') ||
     orderQuantity.trim() !== '' ||
     extraMeters.trim() !== '' ||
@@ -118,7 +145,13 @@ function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCop
   return (
     <div class="calc-layout">
       <div class="calc-entry">
-        <JobSummaryBar snapshot={snapshot} onReadFromJob={onReadFromJob} readingImposition={readingImposition} />
+        <JobSummaryBar
+          snapshot={snapshot}
+          onReadFromJob={onReadFromJob}
+          readingImposition={readingImposition}
+          previewOpen={isPreviewOpen}
+          onPreviewOpenChange={setPreviewOpen}
+        />
         {handleApplyRows && (
           snapshot?.impositionLoaded && snapshot.rowsPerCopy !== null && rowBounds ? (
             <RowsEditor
@@ -133,6 +166,7 @@ function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCop
             <RowsEditorSkeleton loading={Boolean(readingImposition)} />
           )
         )}
+        <CutEditor onApplyCut={onApplyCut} disabled={readingImposition} />
         <div class="calc-inputs">
           <NumberField label="Ручьи" value={streams} onChange={setStreams} error={countError(streams)} required />
           <NumberField label="В ряду" value={labelsPerRow} onChange={setLabelsPerRow} error={countError(labelsPerRow)} required />
@@ -162,6 +196,13 @@ function CalculatorForm({ snapshot, onReadFromJob, readingImposition, onApplyCop
           <ApplyCopiesButton copies={copiesResult} onApplyCopies={handleApplyCopies} />
         </section>
       </div>
+      {!isControlledPreview && isPreviewOpen && snapshot?.previewImageUrl && (
+        <ImpositionPreviewModal
+          imageUrl={snapshot.previewImageUrl}
+          jobName={snapshot.jobName}
+          onClose={() => setPreviewOpen(false)}
+        />
+      )}
     </div>
   );
 }
