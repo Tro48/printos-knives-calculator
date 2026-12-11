@@ -1,4 +1,5 @@
 import type { PrintOsJobSnapshot } from '../shared/types/calculator';
+import { dispatchPointerSequence, triggerNativeClick } from './domActions';
 import {
   activateMainTab,
   getActiveMainTabId,
@@ -6,12 +7,64 @@ import {
 } from './generalTabAdapter';
 import { parsePositiveInteger, parseRepeatLengthMm, parseRowsPerCopy } from './parsers';
 import { PRINTOS_IDS, byId } from './selectors';
-import { readAutoStepAndRepeatState } from './stepRowsDom';
+import {
+  isAutoCheckboxChecked,
+  isAutoCheckboxDisabled,
+  readAutoStepAndRepeatState,
+} from './stepRowsDom';
 
 export type ImpositionSnapshot = Pick<
   PrintOsJobSnapshot,
   'rowsPerCopy' | 'repeatLengthMm' | 'impositionLoaded'
 >;
+
+function resolvePreviewUrl(doc: Document, raw: string): string {
+  if (doc.baseURI && doc.baseURI !== 'about:blank' && !/^(?:https?:|data:|blob:)/i.test(raw)) {
+    try {
+      return new URL(raw, doc.baseURI).href;
+    } catch {
+      return raw;
+    }
+  }
+  return raw;
+}
+
+function isThumbnailFalseUrl(url: string): boolean {
+  return /(?:^|[?&])thumbnail=false(?:&|$)/i.test(url);
+}
+
+export function readImpositionPreviewUrl(doc: Document): string | null {
+  try {
+    const toggle = byId(doc, PRINTOS_IDS.showThumbnailsCheckbox);
+    if (toggle && !isAutoCheckboxChecked(toggle)) {
+      return null;
+    }
+    const el = byId(doc, PRINTOS_IDS.previewImg);
+    if (!el) return null;
+    const raw = el.getAttribute('src')?.trim();
+    const img = el as HTMLImageElement;
+    const resolved =
+      raw && raw !== 'about:blank'
+        ? resolvePreviewUrl(doc, raw)
+        : (img.currentSrc || img.src || '').trim();
+    if (!resolved || resolved === 'about:blank') return null;
+    if (toggle && isThumbnailFalseUrl(resolved)) return null;
+    return resolved;
+  } catch {
+    return null;
+  }
+}
+
+function activateShowThumbnails(doc: Document): boolean {
+  const toggle = byId(doc, PRINTOS_IDS.showThumbnailsCheckbox);
+  if (!toggle || isAutoCheckboxChecked(toggle) || isAutoCheckboxDisabled(toggle)) {
+    return false;
+  }
+  if (!dispatchPointerSequence(doc, toggle)) {
+    triggerNativeClick(doc, toggle);
+  }
+  return true;
+}
 
 function readText(doc: Document, id: string): string | null {
   const text = byId(doc, id)?.textContent?.trim();
@@ -64,6 +117,8 @@ function isImpositionLoaded(snapshot: ImpositionSnapshot): boolean {
   return snapshot.rowsPerCopy !== null && snapshot.repeatLengthMm !== null;
 }
 
+const THUMBNAIL_WAIT_MS = 1500;
+
 function waitForImpositionSnapshot(
   doc: Document,
   timeoutMs: number,
@@ -71,6 +126,8 @@ function waitForImpositionSnapshot(
 ): Promise<ImpositionSnapshot> {
   return new Promise((resolve) => {
     let settled = false;
+    let thumbnailsClicked = false;
+    let loadedAt: number | null = null;
     let observer: MutationObserver | null = null;
     let pollId: ReturnType<typeof setInterval> | null = null;
     let retryId: ReturnType<typeof setTimeout> | null = null;
@@ -103,8 +160,20 @@ function waitForImpositionSnapshot(
     };
 
     const check = (): void => {
+      if (!thumbnailsClicked) {
+        thumbnailsClicked = activateShowThumbnails(doc);
+      }
       const snapshot = readImpositionSnapshot(doc);
-      if (isImpositionLoaded(snapshot)) {
+      if (!isImpositionLoaded(snapshot)) {
+        return;
+      }
+      const toggle = byId(doc, PRINTOS_IDS.showThumbnailsCheckbox);
+      if (!toggle || isAutoCheckboxDisabled(toggle) || readImpositionPreviewUrl(doc) !== null) {
+        finish(snapshot);
+        return;
+      }
+      loadedAt ??= Date.now();
+      if (Date.now() - loadedAt >= THUMBNAIL_WAIT_MS) {
         finish(snapshot);
       }
     };
@@ -120,7 +189,7 @@ function waitForImpositionSnapshot(
         observer = new ObserverCtor(check);
         observer.observe(target, {
           attributes: true,
-          attributeFilter: ['style', 'class'],
+          attributeFilter: ['style', 'class', 'src', 'value'],
           characterData: true,
           childList: true,
           subtree: true,
@@ -146,6 +215,7 @@ function waitForImpositionSnapshot(
 export interface ImpositionDetails {
   snapshot: ImpositionSnapshot;
   autoStepAndRepeat: boolean | null;
+  previewImageUrl: string | null;
 }
 
 export async function readImpositionDetailsWithTabSwitch(
@@ -156,15 +226,20 @@ export async function readImpositionDetailsWithTabSwitch(
 
   try {
     const initialSnapshot = readImpositionSnapshot(doc);
-    if (initialSnapshot.impositionLoaded) {
+    const hasToggle = byId(doc, PRINTOS_IDS.showThumbnailsCheckbox) !== null;
+    const initialPreview = readImpositionPreviewUrl(doc);
+    if (initialSnapshot.impositionLoaded && (!hasToggle || initialPreview !== null)) {
       return {
         snapshot: initialSnapshot,
         autoStepAndRepeat: readAutoStepAndRepeatState(doc),
+        previewImageUrl: initialPreview,
       };
     }
 
     originalTab = getActiveMainTabId(doc);
-    activateMainTab(doc, 'Imposition_acc');
+    if (originalTab !== 'Imposition_acc') {
+      activateMainTab(doc, 'Imposition_acc');
+    }
 
     const waitMs = Number.isFinite(timeoutMs) ? Math.max(0, timeoutMs) : 5000;
     const snapshot = await waitForImpositionSnapshot(doc, waitMs, () => {
@@ -172,11 +247,16 @@ export async function readImpositionDetailsWithTabSwitch(
         activateMainTab(doc, 'Imposition_acc');
       }
     });
-    return { snapshot, autoStepAndRepeat: readAutoStepAndRepeatState(doc) };
+    return {
+      snapshot,
+      autoStepAndRepeat: readAutoStepAndRepeatState(doc),
+      previewImageUrl: readImpositionPreviewUrl(doc),
+    };
   } catch {
     return {
       snapshot: readImpositionSnapshot(doc),
       autoStepAndRepeat: readAutoStepAndRepeatState(doc),
+      previewImageUrl: readImpositionPreviewUrl(doc),
     };
   } finally {
     if (originalTab && originalTab !== 'Imposition_acc') {

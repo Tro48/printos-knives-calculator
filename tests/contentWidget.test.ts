@@ -240,3 +240,56 @@ it('changes rows via AutoStepAndRepeat and LnP_Step.Rows while keeping the user 
   await ui.findByText(/Ряды: 6 · Копий: 50\./);
   expect(await getStorage('jobMaxRows')).toEqual([{ jobName: 'Заказ_Rows.pdf', maxRows: 10 }]);
 });
+
+it('locks the widget in grey loading state until imposition and thumbnail data load, then opens preview modal', async () => {
+  await import('../src/entries/content/main');
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  vi.stubGlobal('document', frame.contentDocument!);
+  document.body.innerHTML = `<div id="job_properties_view" style="display:block"><div id="job_prob_title">Заказ_Preview.pdf</div>
+    <ul class="yui-nav"><li class="selected"><a href="#"><div id="General_acc">Задание</div></a></li>
+    <li><a href="#"><div id="Imposition_acc">Шаг и оттиск</div></a></li></ul>
+    <div class="yui-content"><div><div id="General_acc_container"></div></div>
+    <div class="yui-hidden"><div id="Imposition_acc_container"></div></div></div></div>`;
+  const imp = document.getElementById('Imposition_acc_container')!;
+  const toggleTab = (active: string) => ['General_acc', 'Imposition_acc'].forEach((id) =>
+    document.getElementById(id)!.closest('li')!.classList.toggle('selected', id === active));
+  document.getElementById('General_acc')!.closest('a')!.addEventListener('click', (e) => { e.preventDefault(); toggleTab('General_acc'); });
+  document.getElementById('Imposition_acc')!.closest('a')!.addEventListener('click', (e) => {
+    e.preventDefault();
+    toggleTab('Imposition_acc');
+    setTimeout(() => {
+      imp.innerHTML = '<div id="LnP_Step.Columns_value_cp">1 x 8</div>' +
+        '<div id="LnP_Preview.ActualRepeatArea.Width_value">300 x 800 мм</div>' +
+        '<div id="LnP_Preview.ShowThumbnails" class="check_box_unselected" value="false"></div>' +
+        '<div id="previewAreaBody"><img id="preview_img" src="/prodflow/rest/jobs/1/imppreview?thumbnail=false"></div>';
+      const cb = document.getElementById('LnP_Preview.ShowThumbnails')!;
+      cb.addEventListener('click', () => {
+        cb.setAttribute('value', 'true');
+        cb.className = 'check_box_selected';
+        setTimeout(() => document.getElementById('preview_img')!.setAttribute('src', '/prodflow/rest/jobs/1/imppreview?thumbnail=true'), 40);
+      });
+    }, 60);
+  });
+
+  await setStorage('settings', { ...getDefaultValue('settings'), allowedHosts: [location.host], defaultMode: 'calculator' });
+  const root = document.getElementById('printos-helper-root')!.shadowRoot!;
+  const widgetEl = root.querySelector<HTMLElement>('.widget')!;
+  expect(widgetEl.classList.contains('widget--loading')).toBe(true);
+  expect(root.querySelector('.panel--loading')).toBeTruthy();
+
+  const ui = within(widgetEl);
+  await ui.findByText(/8 ряд\. · 800 мм/);
+  await waitFor(() => expect(widgetEl.classList.contains('widget--loading')).toBe(false));
+  expect(ui.getByLabelText<HTMLInputElement>('Ручьи').value).toBe('1');
+
+  const eye = ui.getByRole<HTMLInputElement>('checkbox', { name: 'Просмотр оттиска' });
+  expect(eye.disabled).toBe(false);
+  fireEvent.click(eye);
+  const shadowUi = within(root as unknown as HTMLElement);
+  const dialog = await shadowUi.findByRole('dialog', { name: 'Просмотр оттиска' });
+  expect(widgetEl.contains(dialog)).toBe(false);
+  fireEvent.click(shadowUi.getByTestId('imposition-preview-backdrop'));
+  expect(shadowUi.queryByRole('dialog')).toBeNull();
+  expect(eye.checked).toBe(false);
+});

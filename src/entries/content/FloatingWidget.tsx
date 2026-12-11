@@ -1,5 +1,6 @@
-import { useId, useState } from 'preact/hooks';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import type { CalculatorViewProps } from '../../features/calculator/CalculatorView';
+import { ImpositionPreviewModal } from '../../features/calculator/ImpositionPreviewModal';
 import { Button } from '../../shared/ui/Button';
 import { Icon } from '../../shared/ui/Icon';
 import { AppPanel } from '../AppPanel';
@@ -15,13 +16,36 @@ const corners = [
   ['sw', '↙', 'Закрепить в левом нижнем углу'], ['se', '↘', 'Закрепить в правом нижнем углу'],
 ] as const;
 
-export function FloatingWidget(props: CalculatorViewProps) {
+export interface FloatingWidgetProps extends CalculatorViewProps {
+  loading?: boolean;
+}
+
+export function FloatingWidget(props: FloatingWidgetProps) {
   const [moving, setMoving] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const lastJobRef = useRef<string | null>(null);
   const {
     widget, position, size, pinned, collapsed, togglePin, toggleCollapsed,
     limits, move, dockCorner, changeSize, handlers, saveError,
   } = useWidgetPosition();
   const groupId = useId();
+  const isLoading = Boolean(props.loading || props.readingImposition);
+  const jobName = props.snapshot?.jobName ?? null;
+  const previewUrl = props.snapshot?.previewImageUrl ?? null;
+
+  useEffect(() => {
+    if (jobName !== null && jobName !== lastJobRef.current) {
+      lastJobRef.current = jobName;
+      setPreviewOpen(false);
+    }
+  }, [jobName]);
+
+  useEffect(() => {
+    if (collapsed || !previewUrl) {
+      setPreviewOpen(false);
+    }
+  }, [collapsed, previewUrl]);
+
   const placement = { left: position.x, top: position.y };
   const pinLabel = pinned ? 'Открепить панель' : 'Закрепить панель';
   const toggleLabel = collapsed ? 'Развернуть панель' : 'Свернуть панель';
@@ -56,10 +80,31 @@ export function FloatingWidget(props: CalculatorViewProps) {
     {saveError && <p class="error" role="alert">Не удалось сохранить настройки панели. Повторите попытку.</p>}
   </>;
   return (
-    <div ref={widget} class={`widget${collapsed ? ' widget--collapsed' : ''}${pinned ? ' widget--pinned' : ''}`}
-      style={collapsed ? placement : { ...placement, ...size }} {...handlers}>
-      <AppPanel {...props} preferredMode="calculator" headerTools={tools} collapsed={collapsed} />
-      {!collapsed && resizeEdges.map((edge) => <div key={edge} data-resize={edge} aria-hidden="true" />)}
-    </div>
+    <>
+      <div
+        ref={widget}
+        class={`widget${collapsed ? ' widget--collapsed' : ''}${pinned ? ' widget--pinned' : ''}${isLoading ? ' widget--loading' : ''}`}
+        style={collapsed ? placement : { ...placement, ...size }}
+        {...handlers}
+      >
+        <AppPanel
+          {...props}
+          preferredMode="calculator"
+          headerTools={tools}
+          collapsed={collapsed}
+          loading={isLoading}
+          previewOpen={previewOpen}
+          onPreviewOpenChange={setPreviewOpen}
+        />
+        {!collapsed && resizeEdges.map((edge) => <div key={edge} data-resize={edge} aria-hidden="true" />)}
+      </div>
+      {previewOpen && !isLoading && previewUrl && (
+        <ImpositionPreviewModal
+          imageUrl={previewUrl}
+          jobName={jobName}
+          onClose={() => setPreviewOpen(false)}
+        />
+      )}
+    </>
   );
 }

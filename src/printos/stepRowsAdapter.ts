@@ -7,7 +7,7 @@ import {
 } from './domActions';
 import { waitForDomCondition } from './domWait';
 import { activateMainTab, getActiveMainTabId, type MainTabId } from './generalTabAdapter';
-import { readImpositionSnapshot, type ImpositionSnapshot } from './impositionTabAdapter';
+import { readImpositionPreviewUrl, readImpositionSnapshot, type ImpositionSnapshot } from './impositionTabAdapter';
 import { parseRowsPerCopy } from './parsers';
 import { PRINTOS_IDS, byId } from './selectors';
 import {
@@ -33,6 +33,7 @@ export interface ApplyRowsResult {
   reason?: string;
   snapshot?: ImpositionSnapshot;
   initialAutoRows?: number;
+  previewImageUrl?: string | null;
 }
 
 const DEFAULT_WAIT_MS = 15000;
@@ -275,8 +276,9 @@ export async function applyRowsToImpositionTab(
     if (shouldAbort()) return { ok: false, reason: 'Задание изменилось. Проверьте параметры.' };
 
     const updatedSnapshot = buildUpdatedSnapshot(before, readImpositionSnapshot(doc), rows);
+    const previewImageUrl = readImpositionPreviewUrl(doc);
     succeeded = true;
-    return { ok: true, snapshot: updatedSnapshot, initialAutoRows };
+    return { ok: true, snapshot: updatedSnapshot, initialAutoRows, ...(previewImageUrl ? { previewImageUrl } : {}) };
   } catch (error) {
     return {
       ok: false,
