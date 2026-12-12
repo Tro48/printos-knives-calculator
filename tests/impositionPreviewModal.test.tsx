@@ -79,6 +79,65 @@ describe('ImpositionPreviewModal', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('pans on pointer drag even inside a shadow-style boundary that stops document propagation', () => {
+    const pointerProps = ['onpointerdown', 'onpointermove', 'onpointerup', 'onpointercancel'];
+    for (const type of pointerProps) {
+      Object.defineProperty(HTMLElement.prototype, type, { configurable: true, value: null });
+    }
+    const stopOnDocWrapper = (event: Event) => event.stopPropagation();
+    const boundary = document.createElement('div');
+    boundary.addEventListener('pointerdown', stopOnDocWrapper);
+    boundary.addEventListener('pointermove', stopOnDocWrapper);
+    boundary.addEventListener('pointerup', stopOnDocWrapper);
+    document.body.appendChild(boundary);
+
+    try {
+      render(<ImpositionPreviewModal imageUrl="/preview.png" onClose={vi.fn()} />, { container: boundary });
+      const img = screen.getByAltText<HTMLImageElement>('Оттиск задания');
+      expect(img.className).toContain('preview-modal__img--loading');
+      fireEvent.load(img);
+      expect(img.className).not.toContain('preview-modal__img--loading');
+
+      const viewport = img.parentElement!;
+      const dispatchPointer = (type: string, clientX: number, clientY: number) => {
+        const event = new MouseEvent(type, { bubbles: true, button: 0, clientX, clientY });
+        Object.defineProperty(event, 'pointerId', { value: 1 });
+        fireEvent(viewport, event);
+      };
+
+      dispatchPointer('pointerdown', 100, 120);
+      expect(viewport.className).toContain('preview-modal__viewport--dragging');
+
+      dispatchPointer('pointermove', 145, 160);
+      expect(img.style.transform).toBe('translate(45px, 40px) scale(1)');
+
+      dispatchPointer('pointerup', 145, 160);
+      expect(viewport.className).not.toContain('preview-modal__viewport--dragging');
+    } finally {
+      boundary.remove();
+      for (const type of pointerProps) Reflect.deleteProperty(HTMLElement.prototype, type);
+    }
+  });
+
+  it('hides the loading status immediately if the image is already cached', () => {
+    const origComplete = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'complete');
+    const origWidth = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'naturalWidth');
+    Object.defineProperty(HTMLImageElement.prototype, 'complete', { configurable: true, get: () => true });
+    Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', { configurable: true, get: () => 800 });
+
+    try {
+      render(<ImpositionPreviewModal imageUrl="/cached.png" onClose={vi.fn()} />);
+      expect(screen.queryByRole('status')).toBeNull();
+      const img = screen.getByAltText<HTMLImageElement>('Оттиск задания');
+      expect(img.className).not.toContain('preview-modal__img--loading');
+    } finally {
+      if (origComplete) Object.defineProperty(HTMLImageElement.prototype, 'complete', origComplete);
+      else delete (HTMLImageElement.prototype as unknown as { complete?: unknown }).complete;
+      if (origWidth) Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', origWidth);
+      else delete (HTMLImageElement.prototype as unknown as { naturalWidth?: unknown }).naturalWidth;
+    }
+  });
+
   it('shows an error message if the preview image fails to load', () => {
     render(<ImpositionPreviewModal imageUrl="/broken.png" onClose={vi.fn()} />);
     const img = screen.getByAltText<HTMLImageElement>('Оттиск задания');
