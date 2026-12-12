@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../shared/ui/Button';
 import { Icon } from '../../shared/ui/Icon';
 
@@ -46,6 +46,14 @@ export function zoomAtPoint(
   };
 }
 
+interface PanSession {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  originX: number;
+  originY: number;
+}
+
 interface ImpositionPreviewModalProps {
   imageUrl: string;
   jobName?: string | null;
@@ -61,11 +69,21 @@ export function ImpositionPreviewModal({
   const [imgState, setImgState] = useState<'loading' | 'loaded' | 'error'>('loading');
   const [dragging, setDragging] = useState(false);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const prevUrlRef = useRef(imageUrl);
+  const panRef = useRef<PanSession | null>(null);
   const pointerDownInsideRef = useRef(false);
 
-  useEffect(() => {
-    setTransform(INITIAL_TRANSFORM);
-    setImgState('loading');
+  useLayoutEffect(() => {
+    if (prevUrlRef.current !== imageUrl) {
+      prevUrlRef.current = imageUrl;
+      setTransform(INITIAL_TRANSFORM);
+      setImgState('loading');
+    }
+    const img = imgRef.current;
+    if (img?.complete && img.naturalWidth > 0) {
+      setImgState('loaded');
+    }
   }, [imageUrl]);
 
   useEffect(() => {
@@ -103,37 +121,41 @@ export function ImpositionPreviewModal({
     return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [onClose]);
 
-  function startPan(event: PointerEvent) {
+  function handlePointerDown(event: PointerEvent) {
     if (event.button !== 0) return;
-    const viewport = viewportRef.current;
-    if (!viewport) return;
-
     event.preventDefault();
-    const doc = viewport.ownerDocument;
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const originX = transform.x;
-    const originY = transform.y;
+    const pointerId = event.pointerId ?? 0;
+    panRef.current = {
+      pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: transform.x,
+      originY: transform.y,
+    };
     setDragging(true);
+    const target = event.currentTarget as HTMLDivElement | null;
+    target?.setPointerCapture?.(pointerId);
+  }
 
-    const onMove = (moveEvent: PointerEvent) => {
-      setTransform((prev) => ({
-        ...prev,
-        x: originX + (moveEvent.clientX - startX),
-        y: originY + (moveEvent.clientY - startY),
-      }));
-    };
+  function handlePointerMove(event: PointerEvent) {
+    const pan = panRef.current;
+    if (!pan || (event.pointerId ?? 0) !== pan.pointerId) return;
+    setTransform((prev) => ({
+      ...prev,
+      x: pan.originX + (event.clientX - pan.startX),
+      y: pan.originY + (event.clientY - pan.startY),
+    }));
+  }
 
-    const onUp = () => {
-      setDragging(false);
-      doc.removeEventListener('pointermove', onMove);
-      doc.removeEventListener('pointerup', onUp);
-      doc.removeEventListener('pointercancel', onUp);
-    };
-
-    doc.addEventListener('pointermove', onMove);
-    doc.addEventListener('pointerup', onUp);
-    doc.addEventListener('pointercancel', onUp);
+  function endPan(event: PointerEvent) {
+    const pan = panRef.current;
+    if (!pan || (event.pointerId ?? 0) !== pan.pointerId) return;
+    panRef.current = null;
+    setDragging(false);
+    const target = event.currentTarget as HTMLDivElement | null;
+    if (target?.hasPointerCapture?.(pan.pointerId)) {
+      target.releasePointerCapture(pan.pointerId);
+    }
   }
 
   function handleBackdropClick(event: MouseEvent) {
@@ -200,7 +222,11 @@ export function ImpositionPreviewModal({
         <div
           ref={viewportRef}
           class={`preview-modal__viewport${dragging ? ' preview-modal__viewport--dragging' : ''}`}
-          onPointerDown={startPan}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={endPan}
+          onPointerCancel={endPan}
+          onLostPointerCapture={endPan}
           onDblClick={() => setTransform(INITIAL_TRANSFORM)}
         >
           {imgState === 'loading' && (
@@ -214,9 +240,10 @@ export function ImpositionPreviewModal({
             </p>
           )}
           <img
+            ref={imgRef}
             src={imageUrl}
             alt={jobName ? `Оттиск ${jobName}` : 'Оттиск задания'}
-            class="preview-modal__img"
+            class={`preview-modal__img${imgState === 'loading' ? ' preview-modal__img--loading' : ''}`}
             draggable={false}
             hidden={imgState === 'error'}
             style={{
