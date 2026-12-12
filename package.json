@@ -1,6 +1,6 @@
 {
   "name": "printos-knives-calculator",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "type": "module",
   "description": "Расширение Chrome/Яндекс.Браузер: справочник ножей и умный калькулятор тиража для HP PrintOS Production Pro",

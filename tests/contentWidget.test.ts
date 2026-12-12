@@ -252,8 +252,10 @@ it('locks the widget in grey loading state until imposition and thumbnail data l
     <div class="yui-content"><div><div id="General_acc_container"></div></div>
     <div class="yui-hidden"><div id="Imposition_acc_container"></div></div></div></div>`;
   const imp = document.getElementById('Imposition_acc_container')!;
-  const toggleTab = (active: string) => ['General_acc', 'Imposition_acc'].forEach((id) =>
-    document.getElementById(id)!.closest('li')!.classList.toggle('selected', id === active));
+  const toggleTab = (active: string) => ['General_acc', 'Imposition_acc'].forEach((id) => {
+    document.getElementById(id)!.closest('li')!.classList.toggle('selected', id === active);
+    document.getElementById(`${id}_container`)!.parentElement!.classList.toggle('yui-hidden', id !== active);
+  });
   document.getElementById('General_acc')!.closest('a')!.addEventListener('click', (e) => { e.preventDefault(); toggleTab('General_acc'); });
   document.getElementById('Imposition_acc')!.closest('a')!.addEventListener('click', (e) => {
     e.preventDefault();

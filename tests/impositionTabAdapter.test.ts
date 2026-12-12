@@ -167,6 +167,44 @@ describe('impositionTabAdapter PrintOS tab activation and restore', () => {
     expect(details.previewImageUrl).toBe(new URL('/prodflow/rest/jobs/abc/imppreview?thumbnail=true', doc.baseURI).href);
     expect(getActiveMainTabId(doc)).toBe('General_acc');
   });
+
+  it('retries clicking ShowThumbnails if PrintOS binds the handler asynchronously and waits for delayed backend thumbnail', async () => {
+    const doc = createFrameDocument();
+    buildPrintOsTabs(doc, 'General_acc');
+    const imp = doc.getElementById('Imposition_acc_container')!;
+    doc.getElementById('Imposition_acc')!.closest('a')!.addEventListener('click', (event) => {
+      event.preventDefault();
+      setSelected(doc, 'Imposition_acc');
+      imp.innerHTML =
+        '<div id="LnP_Step.Columns_value_cp">1 x 10</div>' +
+        '<div id="LnP_Preview.ActualRepeatArea.Width_value">(↔) 304.4 x (↕) 963.08 мм</div>' +
+        '<div id="LnP_Preview.ShowThumbnails" class="check_box_unselected" value="false"></div>' +
+        '<div id="previewAreaBody"><img id="preview_img" src="/prodflow/rest/jobs/xyz/imppreview?thumbnail=false"></div>';
+      setTimeout(() => {
+        const cb = doc.getElementById('LnP_Preview.ShowThumbnails')!;
+        cb.addEventListener('click', () => {
+          cb.setAttribute('value', 'true');
+          cb.className = 'check_box_selected';
+          setTimeout(() => {
+            doc.getElementById('preview_img')?.setAttribute(
+              'src',
+              '/prodflow/rest/jobs/xyz/imppreview?thumbnail=true&rand=99',
+            );
+          }, 120);
+        });
+      }, 150);
+    });
+    doc.getElementById('General_acc')!.closest('a')!.addEventListener('click', (event) => {
+      event.preventDefault();
+      setSelected(doc, 'General_acc');
+    });
+
+    const details = await readImpositionDetailsWithTabSwitch(doc, 2000);
+    expect(details.previewImageUrl).toBe(
+      new URL('/prodflow/rest/jobs/xyz/imppreview?thumbnail=true&rand=99', doc.baseURI).href,
+    );
+    expect(getActiveMainTabId(doc)).toBe('General_acc');
+  });
 });
 
 describe('applyCopiesToGeneralTab with Job.DefaultCopies', () => {

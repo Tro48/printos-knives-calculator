@@ -1,15 +1,18 @@
-import {
-  dispatchInputEvents,
-  dispatchPointerSequence,
-  isEditableTextInput,
-  setNativeInputValue,
-  triggerNativeClick,
-} from './domActions';
+import { dispatchInputEvents, setNativeInputValue } from './domActions';
 import { waitForDomCondition } from './domWait';
+import {
+  CUT_TARGETS,
+  clickFinishElementOnce,
+  findCutTrigger,
+  findEditableCutInput,
+  isCutTargetDisabled,
+} from './finishTabDom';
 import { activateMainTab, getActiveMainTabId, type MainTabId } from './generalTabAdapter';
 import { parseCopiesText } from './parsers';
 import { PRINTOS_IDS, byId } from './selectors';
 import {
+  isAutoCheckboxChecked,
+  isAutoCheckboxDisabled,
   isCustomMaskVisible,
   isElementVisible,
   restoreViewportState,
@@ -36,34 +39,6 @@ export interface ApplyCutResult {
   sheets?: number;
   target?: 'leadIn' | 'leadOut';
 }
-
-interface CutTargetSpec {
-  target: 'leadIn' | 'leadOut';
-  row: string;
-  valueCp: string;
-  value: string;
-  input: string;
-  key: 'LeadIn' | 'LeadOut';
-}
-
-const CUT_TARGETS: Record<'leadIn' | 'leadOut', CutTargetSpec> = {
-  leadIn: {
-    target: 'leadIn',
-    row: PRINTOS_IDS.finishLeadInSheetsRow,
-    valueCp: PRINTOS_IDS.finishLeadInSheetsValueCp,
-    value: PRINTOS_IDS.finishLeadInSheetsValue,
-    input: PRINTOS_IDS.finishLeadInSheetsInput,
-    key: 'LeadIn',
-  },
-  leadOut: {
-    target: 'leadOut',
-    row: PRINTOS_IDS.finishLeadOutSheetsRow,
-    valueCp: PRINTOS_IDS.finishLeadOutSheetsValueCp,
-    value: PRINTOS_IDS.finishLeadOutSheetsValue,
-    input: PRINTOS_IDS.finishLeadOutSheetsInput,
-    key: 'LeadOut',
-  },
-};
 
 const DEFAULT_WAIT_MS = 5000;
 const FINISH_ATTRS = ['disabled', 'readonly', 'style', 'class', 'value'];
@@ -101,59 +76,6 @@ export function readFinishTabSnapshot(doc: Document): FinishTabSnapshot {
       dieCutOutputInks: null,
     };
   }
-}
-
-function clickElementOnce(doc: Document, target: HTMLElement): void {
-  if (!dispatchPointerSequence(doc, target)) {
-    triggerNativeClick(doc, target);
-  }
-}
-
-function isCutTargetDisabled(doc: Document, spec: CutTargetSpec): boolean {
-  const row = byId(doc, spec.row);
-  const valueCp = byId(doc, spec.valueCp);
-  const value = byId(doc, spec.value);
-  return [row, valueCp, value].some(
-    (el) =>
-      el !== null &&
-      (el.classList.contains('disabled') ||
-        el.classList.contains('is-disabled') ||
-        el.classList.contains('control_value_disabled')),
-  );
-}
-
-function findCutTrigger(doc: Document, spec: CutTargetSpec): HTMLElement | null {
-  for (const id of [spec.value, spec.valueCp, spec.row]) {
-    const el = byId(doc, id);
-    if (el && isElementVisible(doc, el)) return el;
-  }
-  return null;
-}
-
-function findEditableCutInput(doc: Document, spec: CutTargetSpec): HTMLInputElement | null {
-  try {
-    const valueEl = byId(doc, spec.value);
-    const valueCp = byId(doc, spec.valueCp);
-    const rowEl = byId(doc, spec.row);
-    const popups = byId(doc, PRINTOS_IDS.popupsDiv);
-    const groups: Array<Iterable<Element> | Array<Element | null>> = [
-      [byId(doc, spec.input)],
-      valueEl?.querySelectorAll('input') ?? [],
-      valueCp?.querySelectorAll('input') ?? [],
-      rowEl?.querySelectorAll('input') ?? [],
-      doc.querySelectorAll(`input[id*="Finishing.${spec.key}"], [id*="Finishing.${spec.key}"] input`),
-      popups?.querySelectorAll(`input[id*="${spec.key}"]`) ?? [],
-      popups?.querySelectorAll('input') ?? [],
-    ];
-    for (const group of groups) {
-      for (const candidate of group) {
-        if (isEditableTextInput(candidate)) return candidate;
-      }
-    }
-  } catch {
-    // Ignore selector failures on an unexpected host DOM.
-  }
-  return null;
 }
 
 export async function applyCutToFinishTab(
@@ -218,16 +140,53 @@ export async function applyCutToFinishTab(
       return { ok: false, reason: 'В текущем задании изменение CUT недоступно.' };
     }
 
+    const checkbox = byId(doc, spec.checkbox);
+    if (checkbox && !isAutoCheckboxChecked(checkbox)) {
+      if (isAutoCheckboxDisabled(checkbox)) {
+        return { ok: false, reason: 'В текущем задании изменение CUT недоступно.' };
+      }
+      clickFinishElementOnce(doc, checkbox);
+      const checked = await waitForDomCondition(
+        doc,
+        () => {
+          const latest = byId(doc, spec.checkbox);
+          return latest && isAutoCheckboxChecked(latest) ? true : null;
+        },
+        {
+          timeoutMs: waitMs,
+          attributeFilter: FINISH_ATTRS,
+          shouldAbort,
+          onRetry: () => {
+            const latest = byId(doc, spec.checkbox);
+            if (latest && !isAutoCheckboxChecked(latest) && !isAutoCheckboxDisabled(latest)) {
+              clickFinishElementOnce(doc, latest);
+            }
+          },
+        },
+      );
+      if (shouldAbort()) return { ok: false, reason: 'Задание изменилось. Проверьте параметры.' };
+      if (!checked) {
+        return { ok: false, reason: 'Не удалось активировать настройку CUT на вкладке «Отделка».' };
+      }
+    }
+
+    const activeTrigger = findCutTrigger(doc, spec) ?? trigger;
     let input = findEditableCutInput(doc, spec);
     const wasAlreadyOpen = Boolean(input);
     if (!input) {
-      clickElementOnce(doc, trigger);
+      clickFinishElementOnce(doc, activeTrigger);
       input = findEditableCutInput(doc, spec);
       if (!input && waitMs > 0) {
         input = await waitForDomCondition(doc, () => findEditableCutInput(doc, spec), {
           timeoutMs: waitMs,
           attributeFilter: FINISH_ATTRS,
           shouldAbort,
+          onRetry: () => {
+            const retryTrigger = findCutTrigger(doc, spec);
+            if (retryTrigger && !findEditableCutInput(doc, spec)) {
+              clickFinishElementOnce(doc, retryTrigger);
+            }
+          },
         });
       }
     }
