@@ -10,6 +10,7 @@ import { PRINTOS_IDS, byId } from './selectors';
 import {
   isAutoCheckboxChecked,
   isAutoCheckboxDisabled,
+  isElementVisible,
   readAutoStepAndRepeatState,
 } from './stepRowsDom';
 
@@ -117,7 +118,7 @@ function isImpositionLoaded(snapshot: ImpositionSnapshot): boolean {
   return snapshot.rowsPerCopy !== null && snapshot.repeatLengthMm !== null;
 }
 
-const THUMBNAIL_WAIT_MS = 1500;
+const THUMBNAIL_WAIT_MS = 6000;
 
 function waitForImpositionSnapshot(
   doc: Document,
@@ -126,7 +127,7 @@ function waitForImpositionSnapshot(
 ): Promise<ImpositionSnapshot> {
   return new Promise((resolve) => {
     let settled = false;
-    let thumbnailsClicked = false;
+    let lastThumbClickAt = 0;
     let loadedAt: number | null = null;
     let observer: MutationObserver | null = null;
     let pollId: ReturnType<typeof setInterval> | null = null;
@@ -160,14 +161,24 @@ function waitForImpositionSnapshot(
     };
 
     const check = (): void => {
-      if (!thumbnailsClicked) {
-        thumbnailsClicked = activateShowThumbnails(doc);
+      const toggle = byId(doc, PRINTOS_IDS.showThumbnailsCheckbox);
+      if (
+        toggle &&
+        (getActiveMainTabId(doc) === 'Imposition_acc' || isElementVisible(doc, toggle)) &&
+        !isAutoCheckboxChecked(toggle) &&
+        !isAutoCheckboxDisabled(toggle)
+      ) {
+        const now = Date.now();
+        if (lastThumbClickAt === 0 || now - lastThumbClickAt >= 350) {
+          if (activateShowThumbnails(doc)) {
+            lastThumbClickAt = now;
+          }
+        }
       }
       const snapshot = readImpositionSnapshot(doc);
       if (!isImpositionLoaded(snapshot)) {
         return;
       }
-      const toggle = byId(doc, PRINTOS_IDS.showThumbnailsCheckbox);
       if (!toggle || isAutoCheckboxDisabled(toggle) || readImpositionPreviewUrl(doc) !== null) {
         finish(snapshot);
         return;
@@ -220,7 +231,7 @@ export interface ImpositionDetails {
 
 export async function readImpositionDetailsWithTabSwitch(
   doc: Document,
-  timeoutMs = 5000,
+  timeoutMs = 8000,
 ): Promise<ImpositionDetails> {
   let originalTab: MainTabId | null = null;
 
@@ -241,7 +252,7 @@ export async function readImpositionDetailsWithTabSwitch(
       activateMainTab(doc, 'Imposition_acc');
     }
 
-    const waitMs = Number.isFinite(timeoutMs) ? Math.max(0, timeoutMs) : 5000;
+    const waitMs = Number.isFinite(timeoutMs) ? Math.max(0, timeoutMs) : 8000;
     const snapshot = await waitForImpositionSnapshot(doc, waitMs, () => {
       if (getActiveMainTabId(doc) !== 'Imposition_acc') {
         activateMainTab(doc, 'Imposition_acc');

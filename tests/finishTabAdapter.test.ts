@@ -34,42 +34,52 @@ function buildFinishTabs(doc: Document, initialTab = 'General_acc'): void {
   }
 }
 
-function wireFinishingRows(doc: Document, options: { disabled?: boolean } = {}): {
+function wireFinishingRows(
+  doc: Document,
+  options: { disabled?: boolean; leadInChecked?: boolean; leadOutChecked?: boolean } = {},
+): {
   leadInCheckboxClicks: number;
   leadOutCheckboxClicks: number;
 } {
   const state = { leadInCheckboxClicks: 0, leadOutCheckboxClicks: 0 };
   const valueClass = options.disabled ? 'control_value_disabled' : 'control_value_enabled';
+  const leadInChecked = options.leadInChecked ?? false;
+  const leadOutChecked = options.leadOutChecked ?? false;
+
   doc.getElementById('Finish_acc')!.closest('a')!.addEventListener('click', () => {
     const container = doc.getElementById('Finish_acc_container')!;
     if (container.childElementCount > 0) return;
     container.innerHTML = `
       <div id="Finishing.LeadInSheets_row_cp">
         <div id="Finishing.LeadInSheets_value_cp" class="${valueClass}">
-          <div id="Finishing.LeadInSheets_value_cp_left_checkBox" class="check_box_unselected" value="false"></div>
+          <div id="Finishing.LeadInSheets_value_cp_left_checkBox" class="${leadInChecked ? 'check_box_selected' : 'check_box_unselected'}" value="${leadInChecked}"></div>
           <div id="Finishing.LeadInSheets_value_cp_right">4</div>
         </div>
       </div>
       <div id="Finishing.LeadOutSheets_row_cp">
         <div id="Finishing.LeadOutSheets_value_cp" class="${valueClass}">
-          <div id="Finishing.LeadOutSheets_value_cp_left_checkBox" class="check_box_selected" value="true"></div>
+          <div id="Finishing.LeadOutSheets_value_cp_left_checkBox" class="${leadOutChecked ? 'check_box_selected' : 'check_box_unselected'}" value="${leadOutChecked}"></div>
           <div id="Finishing.LeadOutSheets_value_cp_right">15</div>
         </div>
       </div>`;
 
-    doc.getElementById('Finishing.LeadInSheets_value_cp_left_checkBox')!.addEventListener('click', () => {
-      state.leadInCheckboxClicks++;
-    });
-    doc.getElementById('Finishing.LeadOutSheets_value_cp_left_checkBox')!.addEventListener('click', () => {
-      state.leadOutCheckboxClicks++;
-    });
-
-    for (const [key, rightId, inputId] of [
-      ['LeadIn', 'Finishing.LeadInSheets_value_cp_right', 'Finishing.LeadInSheets'],
-      ['LeadOut', 'Finishing.LeadOutSheets_value_cp_right', 'Finishing.LeadOutSheets'],
+    for (const [key, cbId, rightId, inputId] of [
+      ['LeadIn', 'Finishing.LeadInSheets_value_cp_left_checkBox', 'Finishing.LeadInSheets_value_cp_right', 'Finishing.LeadInSheets'],
+      ['LeadOut', 'Finishing.LeadOutSheets_value_cp_left_checkBox', 'Finishing.LeadOutSheets_value_cp_right', 'Finishing.LeadOutSheets'],
     ] as const) {
+      const cb = doc.getElementById(cbId)!;
+      cb.addEventListener('click', () => {
+        if (options.disabled) return;
+        if (key === 'LeadIn') state.leadInCheckboxClicks++;
+        else state.leadOutCheckboxClicks++;
+        const next = cb.getAttribute('value') !== 'true';
+        cb.setAttribute('value', String(next));
+        cb.className = next ? 'check_box_selected' : 'check_box_unselected';
+      });
+
       doc.getElementById(rightId)!.addEventListener('click', () => {
-        if (options.disabled || doc.getElementById(inputId)) return;
+        // PrintOS only activates the nested input when the row checkbox is selected.
+        if (options.disabled || cb.getAttribute('value') !== 'true' || doc.getElementById(inputId)) return;
         const right = doc.getElementById(rightId)!;
         const initial = right.textContent?.trim() ?? '';
         const input = doc.createElement('input');
@@ -92,28 +102,43 @@ afterEach(() => {
 });
 
 describe('applyCutToFinishTab', () => {
-  it('writes LeadOutSheets when useLeadIn is false and restores the original tab without toggling PrintOS checkbox', async () => {
+  it('checks LeadOutSheets checkbox if unselected, writes nested input, and restores original tab', async () => {
     const doc = createFrameDocument();
     buildFinishTabs(doc, 'General_acc');
-    const state = wireFinishingRows(doc);
+    const state = wireFinishingRows(doc, { leadOutChecked: false });
 
     const res = await applyCutToFinishTab(doc, 22, { useLeadIn: false, timeoutMs: 800 });
     expect(res).toEqual({ ok: true, sheets: 22, target: 'leadOut' });
-    expect(doc.getElementById('Finishing.LeadOutSheets_value_cp_right')?.dataset.committed).toBe('22');
-    expect(state.leadOutCheckboxClicks).toBe(0);
+    expect(state.leadOutCheckboxClicks).toBe(1);
     expect(state.leadInCheckboxClicks).toBe(0);
+    const cb = doc.getElementById('Finishing.LeadOutSheets_value_cp_left_checkBox')!;
+    expect(cb.getAttribute('value')).toBe('true');
+    expect(cb.classList.contains('check_box_selected')).toBe(true);
+    expect(doc.getElementById('Finishing.LeadOutSheets_value_cp_right')?.dataset.committed).toBe('22');
     expect(getActiveMainTabId(doc)).toBe('General_acc');
   });
 
-  it('writes LeadInSheets when useLeadIn is true and reads finish snapshot', async () => {
+  it('does not toggle LeadOutSheets checkbox again when already selected', async () => {
     const doc = createFrameDocument();
     buildFinishTabs(doc, 'General_acc');
-    const state = wireFinishingRows(doc);
+    const state = wireFinishingRows(doc, { leadOutChecked: true });
+
+    const res = await applyCutToFinishTab(doc, 18, { useLeadIn: false, timeoutMs: 800 });
+    expect(res).toEqual({ ok: true, sheets: 18, target: 'leadOut' });
+    expect(state.leadOutCheckboxClicks).toBe(0);
+    expect(doc.getElementById('Finishing.LeadOutSheets_value_cp_right')?.dataset.committed).toBe('18');
+  });
+
+  it('checks LeadInSheets checkbox when useLeadIn is true and writes nested input', async () => {
+    const doc = createFrameDocument();
+    buildFinishTabs(doc, 'General_acc');
+    const state = wireFinishingRows(doc, { leadInChecked: false });
 
     const res = await applyCutToFinishTab(doc, 7, { useLeadIn: true, timeoutMs: 800 });
     expect(res).toEqual({ ok: true, sheets: 7, target: 'leadIn' });
+    expect(state.leadInCheckboxClicks).toBe(1);
+    expect(doc.getElementById('Finishing.LeadInSheets_value_cp_left_checkBox')!.classList.contains('check_box_selected')).toBe(true);
     expect(doc.getElementById('Finishing.LeadInSheets_value_cp_right')?.dataset.committed).toBe('7');
-    expect(state.leadInCheckboxClicks).toBe(0);
     expect(getActiveMainTabId(doc)).toBe('General_acc');
     expect(readFinishTabSnapshot(doc).dieCutInputInks).toBeNull();
   });
